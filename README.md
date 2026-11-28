@@ -1,0 +1,95 @@
+# Indoor-Bike-PWA (Hammer Speed Race X + Garmin Fenix 7)
+
+PWA ohne Framework und ohne Build-Schritt. Sie verbindet sich per Web Bluetooth mit einem FTMS-Indoor-Bike und einem Pulsmesser.
+
+**Stand: Meilenstein 1, Test- und Diagnoseseite.**
+
+## Starten
+
+```sh
+npx serve .
+```
+
+Danach `http://localhost:3000` in Chrome oder Edge öffnen. Die Seite läuft nur in einem sicheren Kontext, also über `localhost` oder später über HTTPS (z. B. GitHub Pages). Safari und Firefox unterstützen Web Bluetooth nicht; auf iPhone und iPad gilt das für alle Browser.
+
+Für das Android-Tablet die Seite über HTTPS hosten, denn `localhost` gilt nur auf dem eigenen Gerät. Eine Alternative ist Port-Weiterleitung über `chrome://inspect` → *Port forwarding*.
+
+## Vorbereitung
+
+- **Bike:** Zwift, Kinomap und die Hammer-App schliessen, auch auf anderen Geräten. Das Bike akzeptiert nur eine Verbindung.
+- **Fenix 7:** «Herzfrequenz übertragen» starten.
+- Nach dem Neuladen der Seite müssen beide Geräte erneut ausgewählt werden. Dauerhafte Berechtigungen sind in Chrome noch hinter einem Flag.
+
+## Diagnose-Ablauf
+
+1. «Bike verbinden» tippen. Die Seite liest zuerst die Features (0x2ACC) und die Bereiche (0x2AD4–0x2AD8). Dann aktiviert sie die Control-Point-Indications, abonniert Status und Daten und sendet *Request Control*.
+2. Den Widerstand mit Regler oder −/+ setzen. Format (UINT8/SINT16) und Skalierung (× 10 / Rohwert) umschalten, bis das Bike mit «Erfolg» antwortet und der gemeldete Widerstand dem Sollwert folgt.
+3. Im Diagramm zeigt sich, ob der Widerstand nach dem Setzen wieder abfällt. Solche Änderungen ohne Befehl erscheinen im Log als Warnung «Widerstand ohne Befehl geändert».
+4. «Als JSON exportieren» speichert das Log mit allen Paketen, den Features, den Bereichen und den Einstellungen.
+
+## Dateien
+
+| Datei | Zweck |
+|---|---|
+| `index.html`, `css/diagnostics.css` | Diagnoseseite |
+| `js/ui/diagnostics.js` | Verdrahtung der Oberfläche (keine BLE-Logik) |
+| `js/ui/resistance-chart.js` | Verlauf: Sollwert und gemeldeter Widerstand |
+| `js/ble/ble-device.js` | Basisklasse: Auswahl, Verbinden, Neuverbinden, Notifications |
+| `js/ble/ftms.js` | Bike: Setup, Control-Point-Befehle, Erkennung von Widerstands-Drift |
+| `js/ble/ftms-parse.js` | Reine Parser für alle FTMS-Charakteristiken |
+| `js/ble/heart-rate.js` | Pulsmesser und Parser für 0x2A37 |
+| `js/ble/gatt-queue.js` | Serialisiert alle GATT-Operationen |
+| `js/ble/reconnect.js` | Automatisches Neuverbinden mit Backoff (1, 2, 4, 8, 15, 30 s) |
+| `js/ble/byte-reader.js`, `js/ble/uuids.js` | Byte-Helfer, UUIDs und Opcodes |
+| `js/log.js` | Log mit Zeitstempel und JSON-Export |
+| `js/wake-lock.js`, `js/support.js`, `js/format.js` | Wake Lock, Feature-Erkennung, Formatierung (de-CH) |
+| `sw.js`, `manifest.webmanifest`, `icons/` | PWA |
+
+## Skalierungen (FTMS v1.0)
+
+Alle Mehrbyte-Werte sind Little Endian.
+
+### Indoor Bike Data (0x2AD2)
+
+Die Flags sind UINT16, danach folgen die vorhandenen Felder in dieser Reihenfolge:
+
+| Bit | Feld | Typ | Faktor | Einheit |
+|---|---|---|---|---|
+| 0 | Momentangeschwindigkeit, **invertiert: bei 0 vorhanden** | UINT16 | 0.01 | km/h |
+| 1 | Ø Geschwindigkeit | UINT16 | 0.01 | km/h |
+| 2 | Trittfrequenz | UINT16 | 0.5 | 1/min |
+| 3 | Ø Trittfrequenz | UINT16 | 0.5 | 1/min |
+| 4 | Distanz | UINT24 | 1 | m |
+| 5 | Widerstandsstufe | SINT16 | 1 | – |
+| 6 | Leistung (beim Speed Race X geschätzt) | SINT16 | 1 | W |
+| 7 | Ø Leistung | SINT16 | 1 | W |
+| 8 | Energie total / pro Stunde / pro Minute | UINT16 / UINT16 / UINT8 | 1 | kcal |
+| 9 | Herzfrequenz | UINT8 | 1 | bpm |
+| 10 | MET | UINT8 | 0.1 | – |
+| 11 | Verstrichene Zeit | UINT16 | 1 | s |
+| 12 | Verbleibende Zeit | UINT16 | 1 | s |
+
+### Weitere Charakteristiken
+
+| Charakteristik | Format |
+|---|---|
+| Supported Resistance Level Range (0x2AD6) | SINT16 Min., SINT16 Max., UINT16 Schritt, je × 0.1 |
+| Set Target Resistance Level (0x04) | laut FTMS 1.0 UINT8 × 0.1, damit maximal 25.5. Viele Geräte weichen ab, deshalb ist das Format auf der Testseite umschaltbar. |
+| Set Target Power (0x05) | SINT16, W |
+| Indoor Bike Simulation (0x11) | SINT16 Wind × 0.001 m/s, SINT16 Steigung × 0.01 %, UINT8 Crr × 0.0001, UINT8 Cw × 0.01 kg/m |
+| Control-Point-Antwort | `80 <Opcode> <Result>`. Result: 01 Erfolg, 02 nicht unterstützt, 03 ungültiger Parameter, 04 fehlgeschlagen, 05 nicht erlaubt |
+
+### Heart Rate Measurement (0x2A37)
+
+Die Flags sind UINT8:
+
+| Bit | Bedeutung |
+|---|---|
+| 0 | Format: 0 = UINT8, 1 = UINT16 |
+| 1–2 | Sensorkontakt |
+| 3 | Energie vorhanden: UINT16, kJ |
+| 4 | RR-Intervalle vorhanden: je UINT16, 1/1024 s |
+
+## Service Worker
+
+Der Service Worker arbeitet nach dem Prinzip «Netzwerk zuerst». Änderungen sind deshalb beim nächsten Neuladen sichtbar, und offline wird die zuletzt geladene Version verwendet. Kommen neue Dateien dazu, müssen sie in die Liste `APP_SHELL` in `sw.js` aufgenommen werden; danach `CACHE_NAME` erhöhen.
