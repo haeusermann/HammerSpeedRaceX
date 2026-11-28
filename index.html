@@ -4,214 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f1720">
-  <meta name="description" content="Test- und Diagnoseseite für Indoor-Bike (FTMS) und Pulsmesser über Web Bluetooth">
-  <title>Bike-Diagnose</title>
+  <meta name="description" content="Trainingsanzeige für Indoor-Bike (FTMS) und Pulsmesser über Web Bluetooth">
+  <title>Indoor-Bike</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/diagnostics.css">
-  <script type="module" src="js/ui/diagnostics.js"></script>
+  <link rel="stylesheet" href="css/ride.css">
+  <script type="module" src="js/ui/ride.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <h1>Indoor-Bike · Diagnose</h1>
-    <div class="topbar-status">
-      <span class="pill" id="bike-pill" data-state="disconnected">Bike: getrennt</span>
-      <span class="pill" id="hr-pill" data-state="disconnected">Puls: getrennt</span>
-      <label class="switch" title="Screen Wake Lock">
-        <input type="checkbox" id="wake-lock-toggle">
-        <span id="wake-lock-label">Bildschirm wach halten</span>
-      </label>
-    </div>
+  <header class="bar">
+    <button id="bike-connect" class="conn" data-state="disconnected">Bike verbinden</button>
+    <button id="hr-connect" class="conn" data-state="disconnected">Puls verbinden</button>
+    <a href="diagnose.html" class="link">Diagnose</a>
   </header>
 
-  <div id="support-banner" class="banner" hidden></div>
+  <p id="message" class="message" role="status" hidden></p>
 
-  <main class="grid">
-    <!-- ===================== Bike connection ===================== -->
-    <section class="card" id="bike-card">
-      <h2>Bike</h2>
-      <div class="row">
-        <button id="bike-connect" class="primary">Bike verbinden</button>
-        <button id="bike-disconnect" disabled>Trennen</button>
-      </div>
-      <label class="check"><input type="checkbox" id="bike-accept-all"> Alle Geräte in der Auswahl anzeigen (falls das Bike den FTMS-Dienst nicht ankündigt)</label>
-      <p class="hint">Das Bike akzeptiert nur eine Verbindung gleichzeitig: Zwift, Kinomap und die Hammer-App vorher schliessen. Nach dem Neuladen der Seite müssen die Geräte erneut ausgewählt werden.</p>
-      <p id="bike-error" class="message error" hidden></p>
-      <dl id="bike-info" class="kv"></dl>
-      <details>
-        <summary>Gefundene Charakteristiken</summary>
-        <ul id="bike-chars" class="chars"><li class="muted">–</li></ul>
-      </details>
+  <main class="tiles">
+    <section class="tile">
+      <h2>Zeit</h2>
+      <output id="v-time" class="value">–</output>
     </section>
-
-    <!-- ===================== Features and ranges ===================== -->
-    <section class="card" id="features-card">
-      <h2>Fähigkeiten <small>Fitness Machine Feature 0x2ACC</small></h2>
-      <p class="raw" id="features-raw">Noch nicht gelesen.</p>
-      <div class="two-col">
-        <div>
-          <h3>Datenfelder</h3>
-          <ul id="features-machine" class="checklist"></ul>
-        </div>
-        <div>
-          <h3>Zielwerte (Control Point)</h3>
-          <ul id="features-target" class="checklist"></ul>
-        </div>
-      </div>
-      <h3>Unterstützte Bereiche <small>0x2AD4–0x2AD8</small></h3>
-      <table class="data" id="ranges-table">
-        <thead><tr><th>Bereich</th><th>Roh</th><th>Min.</th><th>Max.</th><th>Schritt</th></tr></thead>
-        <tbody><tr><td colspan="5" class="muted">–</td></tr></tbody>
-      </table>
+    <section class="tile">
+      <h2>Distanz</h2>
+      <output id="v-distance" class="value">–</output><span class="unit">km</span>
     </section>
-
-    <!-- ===================== Resistance control ===================== -->
-    <section class="card wide" id="resistance-card">
-      <h2>Widerstand <small>Control Point 0x2AD9</small></h2>
-      <p id="res-feature-warning" class="message warn" hidden></p>
-
-      <div class="resistance-main">
-        <button id="res-minus" class="big" data-needs-bike disabled aria-label="Widerstand verringern">−</button>
-        <div class="res-value">
-          <output id="res-output">–</output>
-          <span class="unit">Sollwert</span>
-          <span class="reported">gemeldet: <strong id="res-reported">–</strong></span>
-        </div>
-        <button id="res-plus" class="big" data-needs-bike disabled aria-label="Widerstand erhöhen">+</button>
-      </div>
-      <input type="range" id="res-slider" min="1" max="32" step="1" value="1" data-needs-bike disabled>
-      <p class="hint" id="res-range-hint">Reglerbereich: 1–32 (Standard, Bereich noch nicht gelesen)</p>
-
-      <fieldset class="options">
-        <legend>Parameter von «Set Target Resistance Level» (0x04)</legend>
-        <div class="option-group">
-          <span class="option-title">Format</span>
-          <label><input type="radio" name="res-format" value="uint8" checked> UINT8 (1 Byte, wie FTMS 1.0)</label>
-          <label><input type="radio" name="res-format" value="sint16"> SINT16 (2 Byte, Little Endian)</label>
-        </div>
-        <div class="option-group">
-          <span class="option-title">Skalierung</span>
-          <label><input type="radio" name="res-scale" value="x10" checked> Auflösung 0.1 (Stufe × 10, wie Spezifikation)</label>
-          <label><input type="radio" name="res-scale" value="raw"> Rohwert (Stufe unverändert)</label>
-        </div>
-        <p class="preview">Wird gesendet: <code id="res-preview">–</code></p>
-      </fieldset>
-
-      <div class="row">
-        <button id="cp-request-control" data-needs-bike disabled>Steuerung anfordern (0x00)</button>
-        <button id="cp-reset" data-needs-bike disabled>Reset (0x01)</button>
-        <button id="cp-start" data-needs-bike disabled>Start (0x07)</button>
-        <button id="cp-pause" data-needs-bike disabled>Pause (0x08 02)</button>
-        <button id="cp-stop" data-needs-bike disabled>Stopp (0x08 01)</button>
-      </div>
-      <label class="check"><input type="checkbox" id="opt-auto-control" checked> Nach dem Verbinden automatisch Steuerung anfordern</label>
-      <label class="check"><input type="checkbox" id="opt-restore" checked> Nach einer Neuverbindung den letzten Widerstand wiederherstellen</label>
-
-      <details>
-        <summary>Weitere Befehle</summary>
-        <div class="command-grid">
-          <span>Zielleistung (0x05)</span>
-          <span><input type="number" id="power-input" value="100" min="0" max="2000" step="5"> W</span>
-          <button id="cp-power" data-needs-bike data-feature-bit="3" disabled>Senden</button>
-
-          <span>Simulation (0x11)</span>
-          <span class="inline-inputs">
-            <label>Steigung <input type="number" id="sim-grade" value="0" step="0.5"> %</label>
-            <label>Wind <input type="number" id="sim-wind" value="0" step="0.5"> m/s</label>
-            <label>Crr <input type="number" id="sim-crr" value="0.004" step="0.0005"></label>
-            <label>Cw <input type="number" id="sim-cw" value="0.51" step="0.01"> kg/m</label>
-          </span>
-          <button id="cp-sim" data-needs-bike data-feature-bit="13" disabled>Senden</button>
-
-          <span>Rohbefehl (Hex)</span>
-          <span><input type="text" id="raw-input" placeholder="z. B. 04 0A" spellcheck="false" autocomplete="off"></span>
-          <button id="cp-raw" data-needs-bike disabled>Senden</button>
-        </div>
-        <p class="hint">Zielleistung und Simulation sind nur aktiv, wenn das entsprechende Feature-Bit gesetzt ist.</p>
-      </details>
-
-      <h3>Letzte Antwort des Control Points</h3>
-      <p id="cp-last" class="cp-response">–</p>
-
-      <h3>Verlauf der letzten 5 Minuten</h3>
-      <canvas id="res-chart" class="chart"></canvas>
-      <div class="chart-legend">
-        <span class="lg lg-set">Sollwert (bestätigt)</span>
-        <span class="lg lg-rep">gemeldet in 0x2AD2</span>
-        <span class="lg lg-mark">Ereignis</span>
-        <span class="lg lg-warn">abgelehnt / ohne Befehl</span>
-        <label>Gemeldeten Wert anzeigen
-          <select id="chart-scale">
-            <option value="1">× 1</option>
-            <option value="0.1">× 0.1</option>
-          </select>
-        </label>
-      </div>
+    <section class="tile">
+      <h2>Trittfrequenz</h2>
+      <output id="v-cadence" class="value">–</output><span class="unit">U/min</span>
     </section>
-
-    <!-- ===================== Indoor Bike Data ===================== -->
-    <section class="card" id="ibd-card">
-      <h2>Live-Daten <small>Indoor Bike Data 0x2AD2</small></h2>
-      <p class="raw">Flags: <code id="ibd-flags">–</code> · Pakete: <span id="ibd-count">0</span></p>
-      <p class="raw">Letztes Paket: <code id="ibd-raw">–</code></p>
-      <p id="ibd-errors" class="message warn" hidden></p>
-      <table class="data" id="ibd-table">
-        <thead><tr><th>Feld</th><th>Roh</th><th>Wert</th><th>Typ × Faktor</th></tr></thead>
-        <tbody><tr><td colspan="4" class="muted">Noch keine Daten.</td></tr></tbody>
-      </table>
-      <p class="hint">Felder aus aufgeteilten Paketen («More Data») werden zusammengeführt. Watt sind beim Speed Race X geschätzt, nicht gemessen.</p>
+    <section class="tile">
+      <h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2>
+      <output id="v-hr" class="value">–</output><span class="unit">bpm</span>
     </section>
-
-    <!-- ===================== Status ===================== -->
-    <section class="card" id="status-card">
-      <h2>Status <small>0x2ADA und 0x2AD3</small></h2>
-      <h3>Fitness Machine Status</h3>
-      <p class="raw"><code id="fms-raw">–</code></p>
-      <p id="fms-text">Noch keine Meldung.</p>
-      <h3>Training Status</h3>
-      <p class="raw"><code id="ts-raw">–</code></p>
-      <p id="ts-text">–</p>
-      <h3>Statusverlauf</h3>
-      <ol id="fms-history" class="history"></ol>
+    <section class="tile">
+      <h2>Leistung <span class="sub">geschätzt</span></h2>
+      <output id="v-power" class="value">–</output><span class="unit">W</span>
     </section>
-
-    <!-- ===================== Heart rate ===================== -->
-    <section class="card" id="hr-card">
-      <h2>Puls <small>Heart Rate 0x180D</small></h2>
-      <div class="row">
-        <button id="hr-connect" class="primary">Puls verbinden</button>
-        <button id="hr-disconnect" disabled>Trennen</button>
+    <section class="tile resistance">
+      <h2>Widerstand <span id="res-target" class="sub"></span></h2>
+      <div class="res-row">
+        <button id="res-minus" class="step" aria-label="Widerstand verringern" disabled>−</button>
+        <output id="v-resistance" class="value">–</output>
+        <button id="res-plus" class="step" aria-label="Widerstand erhöhen" disabled>+</button>
       </div>
-      <label class="check"><input type="checkbox" id="hr-accept-all"> Alle Geräte in der Auswahl anzeigen</label>
-      <p class="hint">Auf der Fenix 7 zuerst «Herzfrequenz übertragen» starten (z. B. über das Steuerungsmenü). Die Uhr liefert live nur den Puls.</p>
-      <p id="hr-error" class="message error" hidden></p>
-      <div class="hr-big"><output id="hr-value">–</output><span class="unit">bpm</span></div>
-      <dl id="hr-info" class="kv"></dl>
-    </section>
-
-    <!-- ===================== Log ===================== -->
-    <section class="card wide" id="log-card">
-      <h2>Log</h2>
-      <div class="row log-controls">
-        <label>Gerät
-          <select id="log-device">
-            <option value="all">alle</option>
-            <option value="bike">Bike</option>
-            <option value="hr">Puls</option>
-            <option value="app">App</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="log-show-ibd"> Indoor-Bike-Datenpakete</label>
-        <label class="check"><input type="checkbox" id="log-show-hr"> Pulspakete</label>
-        <label class="check"><input type="checkbox" id="log-only-warn"> nur Warnungen und Fehler</label>
-        <label class="check"><input type="checkbox" id="log-autoscroll" checked> automatisch scrollen</label>
-        <span class="spacer"></span>
-        <span class="muted" id="log-count">0 Einträge</span>
-        <button id="log-clear">Log leeren</button>
-        <button id="log-export" class="primary">Als JSON exportieren</button>
-      </div>
-      <p class="hint">Datenpakete werden immer aufgezeichnet und exportiert; die Filter betreffen nur die Anzeige.</p>
-      <div id="log-view" class="log" role="log" aria-live="off"></div>
     </section>
   </main>
 </body>

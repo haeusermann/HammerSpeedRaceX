@@ -5,7 +5,7 @@
  */
 import { log } from '../log.js';
 import { STATE, errorText } from '../ble/ble-device.js';
-import { FtmsBike, encodeResistanceLevel } from '../ble/ftms.js';
+import { FtmsBike, encodeResistanceLevel, resistanceLimits } from '../ble/ftms.js';
 import { HeartRateMonitor } from '../ble/heart-rate.js';
 import { INDOOR_BIKE_FIELD_ORDER, TARGET_FEATURE, hasTargetFeature } from '../ble/ftms-parse.js';
 import { parseHex, toHex } from '../ble/byte-reader.js';
@@ -13,6 +13,7 @@ import { checkSupport } from '../support.js';
 import { WakeLockController } from '../wake-lock.js';
 import { ResistanceChart } from './resistance-chart.js';
 import { decimalsFor, formatClock, formatNumber } from '../format.js';
+import { loadResistanceEncoding, saveResistanceEncoding } from '../settings.js';
 
 const APP_VERSION = '0.1.0';
 
@@ -241,19 +242,11 @@ function getEncoding() {
  * most likely ignores the resolution, so the raw values are used instead.
  */
 function configureSlider(range) {
-  let min = 1;
-  let max = 32;
-  let step = 1;
+  const limits = resistanceLimits(range);
+  const { min, max, step } = limits;
   let source = 'Standard, Bereich nicht verfügbar';
-  if (range && range.max !== undefined) {
-    if (range.max >= 5) {
-      min = range.min; max = range.max; step = range.step > 0 ? range.step : 1;
-      source = `aus 0x2AD6 mit Faktor 0.1 (roh ${range.raw.min}–${range.raw.max}, Schritt ${range.raw.step})`;
-    } else {
-      min = range.raw.min; max = range.raw.max; step = range.raw.step > 0 ? range.raw.step : 1;
-      source = `aus 0x2AD6 als Rohwerte, weil Faktor 0.1 nur ${range.min}–${range.max} ergäbe`;
-    }
-  }
+  if (limits.source === 'scaled') source = `aus 0x2AD6 mit Faktor 0.1 (roh ${range.raw.min}–${range.raw.max}, Schritt ${range.raw.step})`;
+  if (limits.source === 'raw') source = `aus 0x2AD6 als Rohwerte, weil Faktor 0.1 nur ${range.min}–${range.max} ergäbe`;
   slider.min = min;
   slider.max = max;
   slider.step = step;
@@ -321,7 +314,16 @@ $('res-minus').addEventListener('click', () => changeLevel((level ?? Number(slid
 $('res-plus').addEventListener('click', () => changeLevel((level ?? Number(slider.min)) + (Number(slider.step) || 1)));
 slider.addEventListener('input', () => { level = Number(slider.value); renderLevel(); });
 slider.addEventListener('change', () => changeLevel(Number(slider.value)));
-document.querySelectorAll('input[name="res-format"], input[name="res-scale"]').forEach((r) => r.addEventListener('change', updatePreview));
+// The chosen encoding is stored and used by the ride page (index.html).
+{
+  const saved = loadResistanceEncoding();
+  document.querySelector(`input[name="res-format"][value="${saved.format}"]`).checked = true;
+  document.querySelector(`input[name="res-scale"][value="${saved.scale}"]`).checked = true;
+}
+document.querySelectorAll('input[name="res-format"], input[name="res-scale"]').forEach((r) => r.addEventListener('change', () => {
+  saveResistanceEncoding(getEncoding());
+  updatePreview();
+}));
 
 /** Enable/disable controls by connection state and Target Setting feature bits. */
 function updateBikeControls() {

@@ -181,3 +181,5 @@ table.data tr.stale td { opacity: 0.55; }
 @media (max-width: 600px) {
   .log-row { grid-template-columns: 82px 36px 12px 1fr; font-size: 11.5px; }
 }
+
+.back { color: var(--accent); text-decoration: none; font-weight: 400; margin-right: 8px; }

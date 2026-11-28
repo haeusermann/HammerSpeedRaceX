@@ -1,7 +1,7 @@
 {
-  "name": "Indoor-Bike Diagnose",
+  "name": "Indoor-Bike",
   "short_name": "Bike",
-  "description": "Test- und Diagnoseseite für Indoor-Bike (FTMS) und Pulsmesser über Web Bluetooth",
+  "description": "Trainingsanzeige für Indoor-Bike (FTMS) und Pulsmesser über Web Bluetooth",
   "lang": "de-CH",
   "start_url": "./",
   "scope": "./",

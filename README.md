@@ -2,7 +2,24 @@
 
 PWA ohne Framework und ohne Build-Schritt. Sie verbindet sich per Web Bluetooth mit einem FTMS-Indoor-Bike und einem Pulsmesser.
 
-**Stand: Meilenstein 1, Test- und Diagnoseseite.**
+**Stand: Meilenstein 2, einfache Fahrseite (`index.html`). Die Test- und Diagnoseseite liegt unter `diagnose.html`.**
+
+## Fahrseite
+
+Sie zeigt Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung und Widerstand. Mit − / + (oder den Pfeiltasten) wird der Widerstand um eine Stufe verstellt.
+
+- **Zeit, Distanz, Trittfrequenz, Leistung und Widerstand** stammen aus Indoor Bike Data (0x2AD2). Kommt 3 s lang kein Paket, werden die Werte grau angezeigt, und Trittfrequenz und Leistung fallen auf 0.
+- **Herzfrequenz** kommt vom Pulsmesser (Fenix). Ist er nicht verbunden, wird der Wert vom Bike verwendet. Ohne Handsensor meldet das Bike aber 0, dann erscheint «–».
+- **Widerstand:** Gross angezeigt wird die Stufe, die das Bike meldet. Der erste Tipp geht von dieser Stufe aus, nicht vom unteren Ende des Bereichs. Weicht die Meldung vom Ziel ab, erscheint «Ziel X» in Orange.
+- Das Format des Widerstandsbefehls wird auf der Diagnoseseite gewählt und im Browser gespeichert (`localStorage`). Die Fahrseite übernimmt es.
+
+## Messwerte Speed Race X (Test vom 28.11.2026)
+
+- Fitness Machine Feature `0x00005686` / `0x00000004`: Trittfrequenz, Distanz, Widerstand, Energie, Herzfrequenz, Zeit und Leistung. Als Zielwert lässt sich nur der Widerstand setzen. Zielleistung (ERG) und Simulation werden nicht unterstützt.
+- Widerstandsbereich (0x2AD6): roh 10–320, Schritt 10, also Stufe 1–32 in Einerschritten.
+- Indoor Bike Data mit Flags `0x0B74`: Geschwindigkeit, Trittfrequenz, Distanz, Widerstand, Leistung, Energie, Herzfrequenz (0 ohne Sensor) und verstrichene Zeit.
+- Die gemeldete Widerstandsstufe ist ein ganzzahliger Wert (8 = Stufe 8), nicht × 10.
+- Offen: Ob *Set Target Resistance Level* als UINT8 × 10 funktioniert, ist noch nicht bestätigt. Im Test kam nur die Antwort auf *Request Control*. UINT8 × 10 reicht nur bis Stufe 25.5; für Stufe 26–32 braucht es SINT16 oder den Rohwert.
 
 ## Starten
 
@@ -31,8 +48,10 @@ Für das Android-Tablet die Seite über HTTPS hosten, denn `localhost` gilt nur 
 
 | Datei | Zweck |
 |---|---|
-| `index.html`, `css/diagnostics.css` | Diagnoseseite |
-| `js/ui/diagnostics.js` | Verdrahtung der Oberfläche (keine BLE-Logik) |
+| `index.html`, `css/ride.css`, `js/ui/ride.js` | Fahrseite |
+| `diagnose.html`, `css/diagnostics.css` | Diagnoseseite |
+| `js/ui/diagnostics.js` | Verdrahtung der Diagnoseseite (keine BLE-Logik) |
+| `js/settings.js` | Gemeinsame Einstellungen (Format des Widerstandsbefehls) |
 | `js/ui/resistance-chart.js` | Verlauf: Sollwert und gemeldeter Widerstand |
 | `js/ble/ble-device.js` | Basisklasse: Auswahl, Verbinden, Neuverbinden, Notifications |
 | `js/ble/ftms.js` | Bike: Setup, Control-Point-Befehle, Erkennung von Widerstands-Drift |

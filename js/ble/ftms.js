@@ -62,6 +62,19 @@ export function encodeResistanceLevel(level, { format = 'uint8', scale = 'x10' }
   return { bytes: Uint8Array.of(CP_OPCODE.SET_TARGET_RESISTANCE_LEVEL, ...sint16Bytes(raw)), raw };
 }
 
+/**
+ * Usable resistance levels from the Supported Resistance Level Range (0x2AD6).
+ * Spec: values × 0.1 (Speed Race X: raw 10–320, step 10 → levels 1–32, step 1).
+ * If the factor gives an implausibly small range (max < 5), the device most likely
+ * ignores the resolution, so the raw values are used instead.
+ * @returns {{min, max, step, source: 'default'|'scaled'|'raw'}}
+ */
+export function resistanceLimits(range) {
+  if (!range || range.max === undefined) return { min: 1, max: 32, step: 1, source: 'default' };
+  if (range.max >= 5) return { min: range.min, max: range.max, step: range.step > 0 ? range.step : 1, source: 'scaled' };
+  return { min: range.raw.min, max: range.raw.max, step: range.raw.step > 0 ? range.raw.step : 1, source: 'raw' };
+}
+
 export class FtmsBike extends BleDevice {
   #chars = new Map();
   #pendingResponse = null;
