@@ -13,7 +13,7 @@
  */
 import { GattQueue } from './gatt-queue.js';
 import { ReconnectController } from './reconnect.js';
-import { CHAR, SERVICE } from './uuids.js';
+import { CHAR, SERVICE, uuid16 } from './uuids.js';
 import { toHex } from './byte-reader.js';
 
 export const STATE = Object.freeze({
@@ -168,7 +168,7 @@ export class BleDevice extends EventTarget {
     ];
     let service;
     try {
-      service = await this.q('Device Information (0x180A) suchen', () => server.getPrimaryService(SERVICE.DEVICE_INFORMATION));
+      service = await this.q('Device Information (0x180A) suchen', () => server.getPrimaryService(uuid16(SERVICE.DEVICE_INFORMATION)));
     } catch {
       this.logEvent('info', 'Kein Device-Information-Dienst (0x180A) verfügbar');
       return null;
@@ -176,7 +176,7 @@ export class BleDevice extends EventTarget {
     const info = {};
     for (const [uuid, label] of fields) {
       try {
-        const c = await this.q(`${label} suchen`, () => service.getCharacteristic(uuid));
+        const c = await this.q(`${label} suchen`, () => service.getCharacteristic(uuid16(uuid)));
         const value = await this.q(`${label} lesen`, () => c.readValue());
         // Strings are UTF-8; some devices pad with NUL bytes.
         info[label] = new TextDecoder().decode(value).replace(/\0+$/, '').trim();
@@ -248,6 +248,9 @@ export class BleDevice extends EventTarget {
 
 /** Compact "Name: message" text for errors (DOMException names are informative). */
 export function errorText(error) {
-  if (!error) return 'unbekannter Fehler';
+  if (error === undefined || error === null) return 'unbekannter Fehler';
+  // Some Web Bluetooth browsers for iOS (Bluefy) reject with a bare value such as 2
+  // instead of a DOMException.
+  if (typeof error !== 'object') return `Rohfehler ${JSON.stringify(error)} (${typeof error}, kein Standardfehler)`;
   return error.name && error.name !== 'Error' ? `${error.name}: ${error.message}` : error.message ?? String(error);
 }

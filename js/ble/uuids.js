@@ -1,8 +1,11 @@
 /**
  * Bluetooth identifiers used by the app.
  *
- * Web Bluetooth accepts 16-bit SIG-assigned UUIDs as plain numbers (e.g. 0x1826)
- * in requestDevice() filters and getPrimaryService()/getCharacteristic().
+ * Chrome accepts 16-bit SIG-assigned UUIDs as plain numbers (e.g. 0x1826) in
+ * requestDevice() filters and getPrimaryService()/getCharacteristic(). Bluefy (iOS)
+ * rejected the device chooser with a bare "2", possibly because of the numbers, so
+ * every call passes the full 128-bit string from uuid16() instead; that form is valid
+ * in every Web Bluetooth implementation.
  * Characteristic objects, however, report their UUID as the full 128-bit string
  * ("00002ad2-0000-1000-8000-00805f9b34fb"), so we need helpers to convert both ways.
  */

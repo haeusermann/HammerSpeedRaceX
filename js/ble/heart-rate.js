@@ -7,7 +7,7 @@
  *   sensor-info {location?, battery?}
  */
 import { BleDevice, errorText } from './ble-device.js';
-import { CHAR, SERVICE } from './uuids.js';
+import { CHAR, SERVICE, uuid16 } from './uuids.js';
 import { ByteReader, PayloadTooShortError, toHex } from './byte-reader.js';
 
 const BODY_SENSOR_LOCATION = ['Sonstige', 'Brust', 'Handgelenk', 'Finger', 'Hand', 'Ohrläppchen', 'Fuss'];
@@ -69,18 +69,18 @@ export class HeartRateMonitor extends BleDevice {
   }
 
   requestOptions({ acceptAllDevices = false } = {}) {
-    const optionalServices = [SERVICE.HEART_RATE, SERVICE.DEVICE_INFORMATION, SERVICE.BATTERY];
+    const optionalServices = [uuid16(SERVICE.HEART_RATE), uuid16(SERVICE.DEVICE_INFORMATION), uuid16(SERVICE.BATTERY)];
     if (acceptAllDevices) return { acceptAllDevices: true, optionalServices };
-    return { filters: [{ services: [SERVICE.HEART_RATE] }], optionalServices };
+    return { filters: [{ services: [uuid16(SERVICE.HEART_RATE)] }], optionalServices };
   }
 
   async setup(server) {
     this.deviceInfo = await this.readDeviceInformation(server);
-    const service = await this.q('Heart Rate (0x180D) suchen', () => server.getPrimaryService(SERVICE.HEART_RATE));
+    const service = await this.q('Heart Rate (0x180D) suchen', () => server.getPrimaryService(uuid16(SERVICE.HEART_RATE)));
 
     this.sensorInfo = {};
     try {
-      const c = await this.q('Body Sensor Location suchen', () => service.getCharacteristic(CHAR.BODY_SENSOR_LOCATION));
+      const c = await this.q('Body Sensor Location suchen', () => service.getCharacteristic(uuid16(CHAR.BODY_SENSOR_LOCATION)));
       const value = await this.q('Body Sensor Location lesen', () => c.readValue());
       const code = value.getUint8(0);
       this.sensorInfo.location = BODY_SENSOR_LOCATION[code] ?? `unbekannt (${code})`;
@@ -89,8 +89,8 @@ export class HeartRateMonitor extends BleDevice {
       // optional
     }
     try {
-      const battery = await this.q('Battery (0x180F) suchen', () => server.getPrimaryService(SERVICE.BATTERY));
-      const c = await this.q('Battery Level suchen', () => battery.getCharacteristic(CHAR.BATTERY_LEVEL));
+      const battery = await this.q('Battery (0x180F) suchen', () => server.getPrimaryService(uuid16(SERVICE.BATTERY)));
+      const c = await this.q('Battery Level suchen', () => battery.getCharacteristic(uuid16(CHAR.BATTERY_LEVEL)));
       const value = await this.q('Battery Level lesen', () => c.readValue());
       this.sensorInfo.battery = value.getUint8(0);
       this.logRx('battery', value, `Akku: ${this.sensorInfo.battery} %`);
@@ -101,7 +101,7 @@ export class HeartRateMonitor extends BleDevice {
 
     let measurement;
     try {
-      measurement = await this.q('Heart Rate Measurement suchen', () => service.getCharacteristic(CHAR.HEART_RATE_MEASUREMENT));
+      measurement = await this.q('Heart Rate Measurement suchen', () => service.getCharacteristic(uuid16(CHAR.HEART_RATE_MEASUREMENT)));
     } catch (error) {
       throw new Error(`Heart Rate Measurement (0x2A37) nicht gefunden: ${errorText(error)}`);
     }

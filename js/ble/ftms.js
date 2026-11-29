@@ -94,15 +94,15 @@ export class FtmsBike extends BleDevice {
   }
 
   requestOptions({ acceptAllDevices = false } = {}) {
-    const optionalServices = [SERVICE.FITNESS_MACHINE, SERVICE.DEVICE_INFORMATION];
+    const optionalServices = [uuid16(SERVICE.FITNESS_MACHINE), uuid16(SERVICE.DEVICE_INFORMATION)];
     if (acceptAllDevices) return { acceptAllDevices: true, optionalServices };
-    return { filters: [{ services: [SERVICE.FITNESS_MACHINE] }], optionalServices };
+    return { filters: [{ services: [uuid16(SERVICE.FITNESS_MACHINE)] }], optionalServices };
   }
 
   async setup(server, { reconnect }) {
     this.deviceInfo = await this.readDeviceInformation(server);
 
-    const service = await this.q('Fitness Machine (0x1826) suchen', () => server.getPrimaryService(SERVICE.FITNESS_MACHINE));
+    const service = await this.q('Fitness Machine (0x1826) suchen', () => server.getPrimaryService(uuid16(SERVICE.FITNESS_MACHINE)));
     const chars = await this.q('Charakteristiken auflisten', () => service.getCharacteristics());
     this.#chars = new Map(chars.map((c) => [c.uuid, c]));
     this.characteristicList = chars.map((c) => ({
