@@ -5,7 +5,7 @@
  * on the next reload without bumping a version; offline the last fetched copy is used.
  * Bump CACHE_NAME when the file list changes.
  */
-const CACHE_NAME = 'bike-shell-v2';
+const CACHE_NAME = 'bike-shell-v3';
 
 // "./" instead of "./index.html": `npx serve` redirects /index.html → /, and a
 // redirected response must not be served for a navigation request.
@@ -22,6 +22,7 @@ const APP_SHELL = [
   './js/support.js',
   './js/wake-lock.js',
   './js/settings.js',
+  './js/hr-control.js',
   './js/ble/uuids.js',
   './js/ble/byte-reader.js',
   './js/ble/gatt-queue.js',

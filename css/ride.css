@@ -57,8 +57,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: minmax(120px, 1fr);
 }
+/* Tablet: 4 columns. Row 1: time, distance, cadence, heart rate;
+   row 2: power, heart-rate control, resistance (2 columns). */
 @media (min-width: 760px) {
-  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .tile {
@@ -85,7 +87,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ----- Resistance ----- */
 .tiles .resistance { grid-column: 1 / -1; }
 @media (min-width: 760px) {
-  .tiles .resistance { grid-column: auto; }
+  .tiles .resistance { grid-column: span 2; }
 }
 .res-row { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .res-row .value { flex: 1; }
@@ -99,3 +101,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .step:active:not(:disabled) { background: var(--accent); color: var(--bg); }
 .step:disabled { border-color: var(--border); color: var(--border); cursor: default; }
 .resistance[data-pending] .value { color: var(--warn); }
+
+/* ----- Heart-rate control ----- */
+.zone {
+  flex-basis: 100%;
+  padding: 10px 12px; border-radius: 10px;
+  border: 2px solid var(--accent); background: var(--bg); color: var(--text);
+  font: inherit; font-size: clamp(1.3rem, 5vw, 1.8rem); font-weight: 700;
+  font-variant-numeric: tabular-nums; text-align: center;
+}
+.zone:disabled { border-color: var(--border); color: var(--muted); }
+.status { flex-basis: 100%; margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; min-height: 2.6em; }
+.control[data-state="in"] .status { color: var(--ok); }
+.control[data-state="below"] .status, .control[data-state="above"] .status { color: var(--warn); }
+.control[data-state="paused"] .status { color: var(--error); }
+
+/* Heart-rate value coloured by zone while the control is on. */
+#hr-tile[data-zone="in"] .value { color: var(--ok); }
+#hr-tile[data-zone="below"] .value { color: var(--accent); }
+#hr-tile[data-zone="above"] .value { color: var(--warn); }

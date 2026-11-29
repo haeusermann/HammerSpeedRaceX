@@ -33,13 +33,20 @@
       <h2>Trittfrequenz</h2>
       <output id="v-cadence" class="value">–</output><span class="unit">U/min</span>
     </section>
-    <section class="tile">
+    <section class="tile" id="hr-tile">
       <h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2>
       <output id="v-hr" class="value">–</output><span class="unit">bpm</span>
     </section>
     <section class="tile">
       <h2>Leistung <span class="sub">geschätzt</span></h2>
       <output id="v-power" class="value">–</output><span class="unit">W</span>
+    </section>
+    <section class="tile control" id="control-tile">
+      <h2><label for="zone-select">Pulsregelung</label></h2>
+      <select id="zone-select" class="zone" disabled>
+        <option value="">Aus</option>
+      </select>
+      <p id="control-status" class="status">Aus</p>
     </section>
     <section class="tile resistance">
       <h2>Widerstand <span id="res-target" class="sub"></span></h2>

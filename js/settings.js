@@ -7,8 +7,9 @@
  */
 const KEY = 'bike-settings-v1';
 
+// Speed Race X: SINT16 × 10 works for all levels 1–32 (UINT8 × 10 only up to 25).
 const DEFAULTS = Object.freeze({
-  resistanceEncoding: { format: 'uint8', scale: 'x10' },
+  resistanceEncoding: { format: 'sint16', scale: 'x10' },
 });
 
 const FORMATS = ['uint8', 'sint16'];

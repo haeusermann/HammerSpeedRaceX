@@ -2,7 +2,7 @@
 
 PWA ohne Framework und ohne Build-Schritt. Sie verbindet sich per Web Bluetooth mit einem FTMS-Indoor-Bike und einem Pulsmesser.
 
-**Stand: Meilenstein 2, einfache Fahrseite (`index.html`). Die Test- und Diagnoseseite liegt unter `diagnose.html`.**
+**Stand: Meilenstein 3, Fahrseite (`index.html`) mit Pulsregelung. Die Test- und Diagnoseseite liegt unter `diagnose.html`.**
 
 ## Fahrseite
 
@@ -11,7 +11,26 @@ Sie zeigt Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung und Widerstand. M
 - **Zeit, Distanz, Trittfrequenz, Leistung und Widerstand** stammen aus Indoor Bike Data (0x2AD2). Kommt 3 s lang kein Paket, werden die Werte grau angezeigt, und Trittfrequenz und Leistung fallen auf 0.
 - **Herzfrequenz** kommt vom Pulsmesser (Fenix). Ist er nicht verbunden, wird der Wert vom Bike verwendet. Ohne Handsensor meldet das Bike aber 0, dann erscheint «–».
 - **Widerstand:** Gross angezeigt wird die Stufe, die das Bike meldet. Der erste Tipp geht von dieser Stufe aus, nicht vom unteren Ende des Bereichs. Weicht die Meldung vom Ziel ab, erscheint «Ziel X» in Orange.
-- Das Format des Widerstandsbefehls wird auf der Diagnoseseite gewählt und im Browser gespeichert (`localStorage`). Die Fahrseite übernimmt es.
+- Das Format des Widerstandsbefehls wird auf der Diagnoseseite gewählt und im Browser gespeichert (`localStorage`). Die Fahrseite übernimmt es. Standard ist SINT16 × 10.
+- Die Schaltfläche + ist bei der höchsten Stufe gesperrt, die das gewählte Format übertragen kann. Lehnt das Bike einen Befehl ab, gilt wieder die vom Bike gemeldete Stufe.
+
+## Pulsregelung
+
+Im Auswahlfeld «Pulsregelung» wird ein Bereich gewählt: 100–110, 110–120, 120–130 oder 130–140. Die App passt den Widerstand dann so an, dass der Puls in diesem Bereich bleibt. Die Logik steckt in `js/hr-control.js`.
+
+| Regel | Wert |
+|---|---|
+| Start (von «Aus») | Stufe 5 (etwa 100 W), erste Anpassung nach 90 s |
+| Bereich wechseln während der Regelung | Stufe bleibt, nächste Prüfung frühestens nach 40 s |
+| Puls (Ø 15 s) unter dem Bereich, steigt nicht schon | +1 Stufe, danach 60 s warten |
+| Puls über dem Bereich, sinkt nicht schon | −1 Stufe, danach 40 s warten |
+| Puls mehr als 10 über dem Bereich | sofort −2 Stufen, auch während der Startphase |
+| «steigt» / «sinkt» | Trend über 20 s von mehr als ±3 bpm/min |
+| Von Hand − / + | die App wartet 60 s, bevor sie wieder eingreift |
+| Kein Puls oder Trittfrequenz 0 seit 5 s | Pause, keine Änderung |
+| Grenzen | Stufe 1 bis 20 |
+
+Während die Regelung läuft, wird der Puls in der Kachel «Herzfrequenz» eingefärbt: Grün im Bereich, Blau darunter, Orange darüber.
 
 ## Messwerte Speed Race X (Test vom 28.11.2026)
 
@@ -19,7 +38,9 @@ Sie zeigt Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung und Widerstand. M
 - Widerstandsbereich (0x2AD6): roh 10–320, Schritt 10, also Stufe 1–32 in Einerschritten.
 - Indoor Bike Data mit Flags `0x0B74`: Geschwindigkeit, Trittfrequenz, Distanz, Widerstand, Leistung, Energie, Herzfrequenz (0 ohne Sensor) und verstrichene Zeit.
 - Die gemeldete Widerstandsstufe ist ein ganzzahliger Wert (8 = Stufe 8), nicht × 10.
-- Offen: Ob *Set Target Resistance Level* als UINT8 × 10 funktioniert, ist noch nicht bestätigt. Im Test kam nur die Antwort auf *Request Control*. UINT8 × 10 reicht nur bis Stufe 25.5; für Stufe 26–32 braucht es SINT16 oder den Rohwert.
+- *Set Target Resistance Level* funktioniert als UINT8 × 10 (Stufe 1–25) und als SINT16 × 10 (alle Stufen, z. B. `04 04 01` für Stufe 26). Der Widerstand bleibt danach stehen.
+- Leistung pro Stufe (Test vom 29.11.2026): Stufe 1–6 etwa 10–15 W mehr pro Stufe, Stufe 7–10 etwa 15–20 W; die Zunahme wirkt proportional. Stufe 5 entspricht etwa 100 W.
+- Der Puls der Fenix 7 kommt zuverlässig an.
 
 ## Starten
 
@@ -52,6 +73,7 @@ Für das Android-Tablet die Seite über HTTPS hosten, denn `localhost` gilt nur 
 | `diagnose.html`, `css/diagnostics.css` | Diagnoseseite |
 | `js/ui/diagnostics.js` | Verdrahtung der Diagnoseseite (keine BLE-Logik) |
 | `js/settings.js` | Gemeinsame Einstellungen (Format des Widerstandsbefehls) |
+| `js/hr-control.js` | Pulsregelung (reine Logik, ohne DOM und Bluetooth) |
 | `js/ui/resistance-chart.js` | Verlauf: Sollwert und gemeldeter Widerstand |
 | `js/ble/ble-device.js` | Basisklasse: Auswahl, Verbinden, Neuverbinden, Notifications |
 | `js/ble/ftms.js` | Bike: Setup, Control-Point-Befehle, Erkennung von Widerstands-Drift |
