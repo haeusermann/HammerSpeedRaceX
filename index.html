@@ -29,48 +29,62 @@
 
   <p id="message" class="message" role="status" hidden></p>
 
-  <main class="tiles">
-    <section class="tile">
-      <h2>Zeit</h2>
-      <output id="v-time" class="value">–</output>
+  <main class="layout">
+    <!-- Resistance: directly below the connection buttons -->
+    <section class="tile resistance">
+      <div class="head">
+        <h2>Widerstand <span id="res-target" class="sub"></span></h2>
+        <span id="res-ready" class="ready" hidden title="Das Bike folgt den Befehlen der App">✓</span>
+        <span id="res-hint" class="hint" hidden></span>
+      </div>
+      <div class="res-row">
+        <button id="res-minus" class="step" aria-label="Widerstand verringern (gedrückt halten: jede Sekunde eine Stufe)" disabled>−</button>
+        <output id="v-resistance" class="value">–</output>
+        <button id="res-plus" class="step" aria-label="Widerstand erhöhen (gedrückt halten: jede Sekunde eine Stufe)" disabled>+</button>
+      </div>
+      <input id="res-slider" class="slider" type="range" min="1" max="32" step="1" value="1" aria-label="Widerstand" disabled>
     </section>
-    <section class="tile">
-      <h2>Distanz</h2>
-      <output id="v-distance" class="value">–</output>
-      <span class="unit">km</span>
-    </section>
-    <section class="tile">
-      <h2>Trittfrequenz</h2>
-      <output id="v-cadence" class="value">–</output>
-      <span class="unit">U/min</span>
-    </section>
-    <section class="tile" id="hr-tile">
-      <h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2>
-      <output id="v-hr" class="value">–</output>
-      <span class="unit">bpm</span>
-    </section>
-    <section class="tile">
-      <h2>Leistung <span class="sub">geschätzt</span></h2>
-      <output id="v-power" class="value">–</output>
-      <span class="unit">W</span>
-    </section>
+
+    <!-- Heart-rate control: between resistance and the values -->
     <section class="tile control" id="control-tile">
-      <h2><label for="zone-select">Pulsregelung</label></h2>
-      <div class="control-body">
+      <div class="head">
+        <h2><label for="zone-select">Pulsregelung</label></h2>
+      </div>
+      <div class="control-row">
         <select id="zone-select" class="zone" disabled>
           <option value="">START</option>
         </select>
-        <p id="control-status" class="status">Pulsbereich wählen</p>
+        <p id="control-status" class="status" role="status">Pulsbereich wählen</p>
       </div>
     </section>
-    <section class="tile resistance">
-      <h2>Widerstand <span id="res-target" class="sub"></span></h2>
-      <div class="res-row">
-        <button id="res-minus" class="step" aria-label="Widerstand verringern" disabled>−</button>
-        <output id="v-resistance" class="value">–</output>
-        <button id="res-plus" class="step" aria-label="Widerstand erhöhen" disabled>+</button>
-      </div>
-    </section>
+
+    <!-- Values -->
+    <div class="values">
+      <section class="tile metric">
+        <div class="head"><h2>Zeit</h2></div>
+        <output id="v-time" class="value">–</output>
+      </section>
+      <section class="tile metric">
+        <div class="head"><h2>Distanz</h2><span class="unit">km</span></div>
+        <output id="v-distance" class="value">–</output>
+      </section>
+      <section class="tile metric">
+        <div class="head"><h2>Trittfrequenz</h2><span class="unit">U/min</span></div>
+        <output id="v-cadence" class="value">–</output>
+      </section>
+      <section class="tile metric" id="hr-tile">
+        <div class="head"><h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2><span class="unit">bpm</span></div>
+        <output id="v-hr" class="value">–</output>
+      </section>
+      <section class="tile metric">
+        <div class="head"><h2>Leistung <span class="sub">geschätzt</span></h2><span class="unit">W</span></div>
+        <output id="v-power" class="value">–</output>
+      </section>
+      <section class="tile metric">
+        <div class="head"><h2>Kalorien <span class="sub">geschätzt</span></h2><span class="unit">kcal</span></div>
+        <output id="v-energy" class="value">–</output>
+      </section>
+    </div>
   </main>
 </body>
 </html>

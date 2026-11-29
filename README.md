@@ -8,7 +8,11 @@ PWA ohne Framework und ohne Build-Schritt. Sie verbindet sich per Web Bluetooth 
 
 Beim Start erscheint ein Infobildschirm («Quick-Start» am Bike wählen, Bike und Pulsuhr verbinden). Die Schaltfläche «zu den Verbindungen» schaltet in den Vollbildmodus und zeigt die Fahrseite. Auf dem Startbildschirm installiert, startet die App über das Manifest (`"display": "fullscreen"`) direkt ohne Browserleisten.
 
-Sie zeigt Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung und Widerstand. Jede Kachel zeigt die Bezeichnung oben, den Wert in der Mitte und die Einheit unten. Mit − / + (oder den Pfeiltasten) wird der Widerstand um eine Stufe verstellt.
+Aufbau von oben nach unten: Verbindungsknöpfe, Widerstand (− / +, Schieberegler), Pulsregelung (Bereich links, Status rechts) und sechs Wertekacheln: Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung, Kalorien. Die Kacheln zeigen oben links die Bezeichnung und oben rechts die Einheit, darunter den Wert. Er passt sich der Kachelgrösse an.
+
+- **− / +:** Tippen ändert eine Stufe. Gedrückt halten wiederholt jede Sekunde.
+- **Schieberegler:** Während des Ziehens zeigt der Titel «→ X». Gesendet wird beim Loslassen.
+- **Grüner Haken** oben rechts in der Widerstandskachel: Das Bike folgt der App. Das gilt, sobald es eine gesendete Stufe gemeldet hat oder sobald die Steuerung erteilt ist und der Trainingsstatus nicht «Leerlauf» ist. Meldet das Bike «Leerlauf», steht dort «am Bike Quick-Start drücken». Bleibt eine gesendete Stufe 5 s lang aus, steht dort «Bike folgt nicht». Mit − / + (oder den Pfeiltasten) wird der Widerstand um eine Stufe verstellt.
 
 - **Zeit, Distanz, Trittfrequenz, Leistung und Widerstand** stammen aus Indoor Bike Data (0x2AD2). Kommt 3 s lang kein Paket, werden die Werte grau angezeigt, und Trittfrequenz und Leistung fallen auf 0.
 - **Herzfrequenz** kommt vom Pulsmesser (Fenix). Ist er nicht verbunden, wird der Wert vom Bike verwendet. Ohne Handsensor meldet das Bike aber 0, dann erscheint «–».
@@ -43,6 +47,7 @@ Während die Regelung läuft, wird der Puls in der Kachel «Herzfrequenz» einge
 - *Set Target Resistance Level* funktioniert als UINT8 × 10 (Stufe 1–25) und als SINT16 × 10 (alle Stufen, z. B. `04 04 01` für Stufe 26). Der Widerstand bleibt danach stehen.
 - Leistung pro Stufe (Test vom 29.11.2026): Stufe 1–6 etwa 10–15 W mehr pro Stufe, Stufe 7–10 etwa 15–20 W; die Zunahme wirkt proportional. Stufe 5 entspricht etwa 100 W.
 - Der Puls der Fenix 7 kommt zuverlässig an.
+- Steuerung: Im Trainingsstatus «Leerlauf» (0x01) bestätigt das Bike den Widerstandsbefehl, setzt ihn aber nicht um. Nach «Quick-Start» am Bike (Trainingsstatus 0x0D, «Manueller Modus») folgt es. Beobachtet an zwei Tests, noch nicht systematisch geprüft.
 
 ## Starten
 

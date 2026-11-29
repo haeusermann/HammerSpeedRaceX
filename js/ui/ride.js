@@ -108,8 +108,12 @@ let hrAt = 0;
 bike.addEventListener('indoor-bike-data', (e) => {
   Object.assign(values, e.detail.values);
   lastPacketAt = performance.now();
-  // The bike has reached the requested level: from now on its own report counts.
-  if (target !== null && values.resistanceLevel === target) target = null;
+  // The bike has reached the requested level: from now on its own report counts,
+  // and we know that the bike follows the app's commands.
+  if (target !== null && values.resistanceLevel === target) {
+    target = null;
+    follows = true;
+  }
   scheduleRender();
 });
 
@@ -147,13 +151,14 @@ const show = (id, text) => { $(id).textContent = text; };
 
 function render() {
   const live = bikeLive();
-  document.querySelector('.tiles').classList.toggle('stale', !live);
+  document.querySelector('.values').classList.toggle('stale', !live);
 
   show('v-time', has(values.elapsedTime) ? formatDuration(values.elapsedTime) : '–');
   $('v-time').toggleAttribute('data-long', values.elapsedTime >= 3600);
   show('v-distance', has(values.totalDistance) ? formatNumber(values.totalDistance / 1000, 2) : '–');
   show('v-cadence', has(values.instantaneousCadence) ? formatNumber(live ? values.instantaneousCadence : 0) : '–');
   show('v-power', has(values.instantaneousPower) ? formatNumber(live ? values.instantaneousPower : 0) : '–');
+  show('v-energy', has(values.totalEnergy) ? formatNumber(values.totalEnergy) : '–');
 
   const heart = currentHeartRate();
   show('v-hr', heart ? String(heart.bpm) : '–');
@@ -179,6 +184,42 @@ let target = null;
 let targetAt = 0;
 let sending = false;
 let nextLevel = null;
+
+/**
+ * Does the bike follow the app? true once it reported a level we sent, false when a
+ * sent level was not reported within FOLLOW_TIMEOUT_MS, null when unknown.
+ * Observed on the Speed Race X: in training status "idle" the bike acknowledges the
+ * command but ignores it; after "Quick-Start" on the console (training status
+ * "manual mode") it follows.
+ */
+let follows = null;
+let trainingStatus = null;
+const TRAINING_IDLE = 0x01;
+const FOLLOW_TIMEOUT_MS = 5000;
+
+bike.addEventListener('training-status', (e) => {
+  trainingStatus = e.detail.status;
+  follows = null; // new mode: judge again
+  // A level the bike ignored (e.g. while idle) is sent again in the new mode.
+  const pendingLevel = target;
+  target = null;
+  if (pendingLevel !== null && trainingStatus !== TRAINING_IDLE) setLevel(pendingLevel);
+  scheduleRender();
+});
+bike.addEventListener('control', () => scheduleRender());
+
+function controlReady() {
+  if (bike.state !== STATE.CONNECTED || !bike.controlGranted || follows === false) return false;
+  return follows === true || (has(trainingStatus) && trainingStatus !== TRAINING_IDLE);
+}
+
+function controlHint() {
+  if (bike.state !== STATE.CONNECTED) return '';
+  if (trainingStatus === TRAINING_IDLE) return 'am Bike Quick-Start drücken';
+  if (follows === false) return 'Bike folgt nicht';
+  if (!bike.controlGranted) return 'keine Steuerung';
+  return '';
+}
 
 bike.addEventListener('ranges', (e) => {
   limits = resistanceLimits(e.detail.resistance);
@@ -213,10 +254,24 @@ function renderResistance() {
 
   const pending = has(target) && has(reported);
   document.querySelector('.resistance').toggleAttribute('data-pending', pending);
-  show('res-target', pending ? `Ziel ${formatNumber(target)}` : `${formatNumber(limits.min)}–${formatNumber(max)}`);
+  const preview = sliderDragging ? Number(slider.value) : null;
+  show('res-target', has(preview) ? `→ ${formatNumber(preview)}`
+    : pending ? `Ziel ${formatNumber(target)}` : `${formatNumber(limits.min)}–${formatNumber(max)}`);
+
+  const ready = controlReady();
+  const hint = ready ? '' : controlHint();
+  $('res-ready').hidden = !ready;
+  $('res-hint').hidden = !hint;
+  show('res-hint', hint);
 
   $('res-minus').disabled = !connected || (has(current) && current <= limits.min);
   $('res-plus').disabled = !connected || (has(current) && current >= max);
+
+  slider.disabled = !connected;
+  slider.min = String(limits.min);
+  slider.max = String(max);
+  slider.step = String(limits.step);
+  if (!sliderDragging) slider.value = String(current ?? limits.min);
 }
 
 /** Set a level (manual or automatic). Values outside the usable range are clamped. */
@@ -266,8 +321,55 @@ async function sendResistance(level) {
   sending = false;
 }
 
-$('res-minus').addEventListener('click', () => stepResistance(-1));
-$('res-plus').addEventListener('click', () => stepResistance(+1));
+/**
+ * − / +: a tap changes one level; holding the button repeats once per second.
+ * Pointer events instead of click, so the first step happens on touch-down and the
+ * repetition stops when the finger lifts or slides off.
+ */
+const REPEAT_MS = 1000;
+
+function wireStepButton(button, direction) {
+  let timer = null;
+  const stop = () => {
+    clearInterval(timer);
+    timer = null;
+    button.removeAttribute('data-repeating');
+  };
+  button.addEventListener('pointerdown', (e) => {
+    if (button.disabled || e.button !== 0) return;
+    e.preventDefault();
+    button.setPointerCapture?.(e.pointerId);
+    stepResistance(direction);
+    stop();
+    timer = setInterval(() => {
+      if (button.disabled) { stop(); return; }
+      button.setAttribute('data-repeating', '');
+      stepResistance(direction);
+    }, REPEAT_MS);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, stop);
+  // Keyboard (Enter / Space) produces a click without a pointer (detail 0).
+  button.addEventListener('click', (e) => { if (e.detail === 0) stepResistance(direction); });
+  // Long press must not open the context menu.
+  button.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+wireStepButton($('res-minus'), -1);
+wireStepButton($('res-plus'), +1);
+
+/** Slider: shows the target while dragging, sends it when released. */
+const slider = $('res-slider');
+let sliderDragging = false;
+slider.addEventListener('input', () => {
+  sliderDragging = true;
+  scheduleRender();
+});
+slider.addEventListener('change', () => {
+  sliderDragging = false;
+  setLevel(Number(slider.value));
+  control.manualChange(nowS());
+  scheduleRender();
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -276,7 +378,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 bike.addEventListener('status', (e) => {
-  if (e.detail.state !== STATE.CONNECTED) target = null;
+  if (e.detail.state !== STATE.CONNECTED) {
+    target = null;
+    follows = null;
+    trainingStatus = null;
+  }
 });
 
 // ======================================================================================
@@ -304,6 +410,9 @@ let controlResult = control.tick({ nowS: nowS(), level: null, cadence: null, bus
 /** Once per second: feed the heart rate, let the controller decide, apply its level. */
 function controlTick() {
   const t = nowS();
+  // A sent level that the bike does not report after a while: it ignores the commands.
+  if (target !== null && !sending && performance.now() - targetAt > FOLLOW_TIMEOUT_MS) follows = false;
+
   const heart = currentHeartRate();
   if (heart) control.addSample(t, heart.bpm);
 

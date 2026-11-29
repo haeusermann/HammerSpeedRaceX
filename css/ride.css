@@ -1,4 +1,5 @@
-/* Ride page – large values, readable from the saddle. */
+/* Ride page – large values, readable from the saddle.
+   Order from top: connection buttons, resistance, heart-rate control, six value tiles. */
 
 :root {
   color-scheme: dark;
@@ -12,6 +13,7 @@
   --warn: #ffb547;
   --error: #ff6b6b;
   --radius: 14px;
+  --gap: 10px;
 }
 
 * { box-sizing: border-box; }
@@ -46,86 +48,89 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .conn[data-state="connecting"], .conn[data-state="reconnecting"] { border-color: var(--warn); color: var(--warn); }
 .conn:disabled { cursor: default; }
 
-.message { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius); background: #3a2a14; border: 1px solid var(--warn); }
+.message { margin: 0 0 var(--gap); padding: 10px 14px; border-radius: var(--radius); background: #3a2a14; border: 1px solid var(--warn); }
 .message.error { background: #3a1d1d; border-color: var(--error); }
 
-/* ----- Tiles ----- */
-.tiles {
+/* ----- Layout ----- */
+.layout { flex: 1; display: flex; flex-direction: column; gap: var(--gap); }
+
+.tile {
+  min-width: 0;
+  padding: 8px 12px; border-radius: var(--radius);
+  background: var(--tile); border: 1px solid var(--border);
+}
+
+/* Head row of every tile: label left, unit (or status mark) right. */
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 1.2rem; }
+.head h2 {
+  margin: 0; min-width: 0;
+  font-size: 0.75rem; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.05em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sub { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.unit { flex: none; color: var(--muted); font-size: 0.75rem; }
+
+.value { font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ----- Value tiles: 2 columns × 3 rows on the phone, 3 × 2 on wider screens ----- */
+.values {
   flex: 1;
   display: grid;
-  gap: 12px;
+  gap: var(--gap);
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(120px, 1fr);
+  /* 80 px: three tiles take the height of two of the former 120 px tiles. */
+  grid-auto-rows: minmax(80px, 1fr);
 }
-/* Tablet: 4 columns. Row 1: time, distance, cadence, heart rate;
-   row 2: power, heart-rate control, resistance (2 columns). */
 @media (min-width: 760px) {
-  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-/* Three rows: label at the top, value centred in the middle, unit at the bottom.
-   The unit row has a fixed height, so values line up across tiles with and without unit. */
-.tile {
-  container-type: inline-size;
+.metric {
+  /* Size container: the value scales with the tile's height and width. */
+  container-type: size;
   display: grid;
-  grid-template-rows: auto 1fr 1.6rem;
-  justify-items: center;
-  align-items: center;
-  min-width: 0;
-  padding: 12px 14px 10px; border-radius: var(--radius);
-  background: var(--tile); border: 1px solid var(--border);
-  text-align: center;
+  grid-template-rows: auto 1fr;
 }
-.tile h2 {
-  align-self: start; margin: 0;
-  font-size: 0.95rem; font-weight: 600; color: var(--muted);
-  text-transform: uppercase; letter-spacing: 0.05em;
-}
-.sub { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 0.85em; }
-.value {
-  /* Fits a 120 px tile on the phone, grows with the screen; capped by the tile
-     width (cqi) so it never overflows. */
-  font-size: min(clamp(2.8rem, 10vw, 8.25rem), 34cqi);
-  font-weight: 700; line-height: 1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.metric .value {
+  place-self: center;
+  font-size: min(66cqh, 30cqi);
 }
 /* "1:02:03" has almost twice as many characters as "7:14". */
-.value[data-long] { font-size: min(clamp(2.8rem, 10vw, 8.25rem), 21cqi); }
-.unit { grid-row: 3; align-self: end; color: var(--muted); font-size: 1.1rem; line-height: 1.4; }
-.stale .value { color: var(--muted); }
+.metric .value[data-long] { font-size: min(66cqh, 19cqi); }
+.values.stale .value { color: var(--muted); }
 
 /* ----- Resistance ----- */
-.tiles .resistance { grid-column: 1 / -1; }
-@media (min-width: 760px) {
-  .tiles .resistance { grid-column: span 2; }
-}
-.res-row { grid-row: 2; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-/* Resistance and control tiles have no unit: no reserved bottom row, so they fit 120 px. */
-.tile.resistance, .tile.control { grid-template-rows: auto 1fr; }
-.res-row .value { flex: 1; font-size: clamp(2.8rem, 10vw, 8.25rem); }
+.res-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 6px; }
+.res-row .value { flex: 1; text-align: center; font-size: clamp(2.8rem, 10vw, 5rem); }
 .step {
   flex: none;
-  width: clamp(56px, 14vw, 96px); aspect-ratio: 1;
+  width: clamp(56px, 14vw, 84px); aspect-ratio: 1;
   border-radius: 50%; border: 2px solid var(--accent); background: transparent;
-  color: var(--accent); font-size: 2.4rem; font-weight: 600; line-height: 1;
-  touch-action: manipulation;
+  color: var(--accent); font-size: 2.2rem; font-weight: 600; line-height: 1;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.step:active:not(:disabled) { background: var(--accent); color: var(--bg); }
+.step:active:not(:disabled), .step[data-repeating] { background: var(--accent); color: var(--bg); }
 .step:disabled { border-color: var(--border); color: var(--border); cursor: default; }
 .resistance[data-pending] .value { color: var(--warn); }
 
-/* ----- Heart-rate control ----- */
-.control-body { grid-row: 2; width: 100%; }
+.ready { flex: none; color: var(--ok); font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.hint { flex: none; color: var(--warn); font-size: 0.75rem; }
+
+.slider { display: block; width: 100%; margin: 0; height: 32px; accent-color: var(--accent); touch-action: pan-y; }
+
+/* ----- Heart-rate control: drop-down left, status right ----- */
+.control-row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
 .zone {
-  width: 100%;
+  flex: 0 0 auto; min-width: 8.5em;
   padding: 6px 10px; border-radius: 10px;
   border: 2px solid var(--accent); background: var(--bg); color: var(--text);
-  font: inherit; font-size: clamp(1.2rem, 4.5vw, 1.8rem); font-weight: 700;
+  font: inherit; font-size: clamp(1.1rem, 4.5vw, 1.5rem); font-weight: 700;
   font-variant-numeric: tabular-nums; text-align: center;
 }
 .zone:disabled { border-color: var(--border); color: var(--muted); }
-.status { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; line-height: 1.3; }
+.status { flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.3; text-align: right; }
 .control[data-state="in"] .status { color: var(--ok); }
 .control[data-state="below"] .status, .control[data-state="above"] .status { color: var(--warn); }
 .control[data-state="paused"] .status { color: var(--error); }
