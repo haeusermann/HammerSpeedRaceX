@@ -150,6 +150,7 @@ function render() {
   document.querySelector('.tiles').classList.toggle('stale', !live);
 
   show('v-time', has(values.elapsedTime) ? formatDuration(values.elapsedTime) : '–');
+  $('v-time').toggleAttribute('data-long', values.elapsedTime >= 3600);
   show('v-distance', has(values.totalDistance) ? formatNumber(values.totalDistance / 1000, 2) : '–');
   show('v-cadence', has(values.instantaneousCadence) ? formatNumber(live ? values.instantaneousCadence : 0) : '–');
   show('v-power', has(values.instantaneousPower) ? formatNumber(live ? values.instantaneousPower : 0) : '–');
@@ -330,6 +331,27 @@ function renderControl() {
 
 // Also re-renders once a second so stale data is noticed when no packets arrive.
 setInterval(controlTick, 1000);
+
+// ======================================================================================
+// Start screen and fullscreen
+// ======================================================================================
+
+/**
+ * Browsers only allow fullscreen after a tap, so the start screen's button is the
+ * moment to request it. Installed to the home screen, the manifest
+ * ("display": "fullscreen") already starts the app without browser bars.
+ */
+function enterFullscreen() {
+  const root = document.documentElement;
+  if (document.fullscreenElement || !root.requestFullscreen) return;
+  root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+
+$('intro-go').addEventListener('click', () => {
+  enterFullscreen();
+  $('intro').hidden = true;
+  $('bike-connect').focus();
+});
 
 // ======================================================================================
 // Start-up

@@ -12,6 +12,15 @@
   <script type="module" src="js/ui/ride.js"></script>
 </head>
 <body>
+  <section id="intro" class="intro" aria-labelledby="intro-title">
+    <h1 id="intro-title">Vor dem Start</h1>
+    <ol>
+      <li>Starte das Bike im Modus «Quick-Start».</li>
+      <li>Verbinde Bike (=10018) und deine Pulsuhr mit der App.</li>
+    </ol>
+    <button id="intro-go" class="go">zu den Verbindungen</button>
+  </section>
+
   <header class="bar">
     <button id="bike-connect" class="conn" data-state="disconnected">Bike verbinden</button>
     <button id="hr-connect" class="conn" data-state="disconnected">Puls verbinden</button>
@@ -27,26 +36,32 @@
     </section>
     <section class="tile">
       <h2>Distanz</h2>
-      <output id="v-distance" class="value">–</output><span class="unit">km</span>
+      <output id="v-distance" class="value">–</output>
+      <span class="unit">km</span>
     </section>
     <section class="tile">
       <h2>Trittfrequenz</h2>
-      <output id="v-cadence" class="value">–</output><span class="unit">U/min</span>
+      <output id="v-cadence" class="value">–</output>
+      <span class="unit">U/min</span>
     </section>
     <section class="tile" id="hr-tile">
       <h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2>
-      <output id="v-hr" class="value">–</output><span class="unit">bpm</span>
+      <output id="v-hr" class="value">–</output>
+      <span class="unit">bpm</span>
     </section>
     <section class="tile">
       <h2>Leistung <span class="sub">geschätzt</span></h2>
-      <output id="v-power" class="value">–</output><span class="unit">W</span>
+      <output id="v-power" class="value">–</output>
+      <span class="unit">W</span>
     </section>
     <section class="tile control" id="control-tile">
       <h2><label for="zone-select">Pulsregelung</label></h2>
-      <select id="zone-select" class="zone" disabled>
-        <option value="">Aus</option>
-      </select>
-      <p id="control-status" class="status">Aus</p>
+      <div class="control-body">
+        <select id="zone-select" class="zone" disabled>
+          <option value="">START</option>
+        </select>
+        <p id="control-status" class="status">Pulsbereich wählen</p>
+      </div>
     </section>
     <section class="tile resistance">
       <h2>Widerstand <span id="res-target" class="sub"></span></h2>

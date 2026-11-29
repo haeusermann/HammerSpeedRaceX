@@ -6,7 +6,9 @@ PWA ohne Framework und ohne Build-Schritt. Sie verbindet sich per Web Bluetooth 
 
 ## Fahrseite
 
-Sie zeigt Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung und Widerstand. Mit − / + (oder den Pfeiltasten) wird der Widerstand um eine Stufe verstellt.
+Beim Start erscheint ein Infobildschirm («Quick-Start» am Bike wählen, Bike und Pulsuhr verbinden). Die Schaltfläche «zu den Verbindungen» schaltet in den Vollbildmodus und zeigt die Fahrseite. Auf dem Startbildschirm installiert, startet die App über das Manifest (`"display": "fullscreen"`) direkt ohne Browserleisten.
+
+Sie zeigt Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung und Widerstand. Jede Kachel zeigt die Bezeichnung oben, den Wert in der Mitte und die Einheit unten. Mit − / + (oder den Pfeiltasten) wird der Widerstand um eine Stufe verstellt.
 
 - **Zeit, Distanz, Trittfrequenz, Leistung und Widerstand** stammen aus Indoor Bike Data (0x2AD2). Kommt 3 s lang kein Paket, werden die Werte grau angezeigt, und Trittfrequenz und Leistung fallen auf 0.
 - **Herzfrequenz** kommt vom Pulsmesser (Fenix). Ist er nicht verbunden, wird der Wert vom Bike verwendet. Ohne Handsensor meldet das Bike aber 0, dann erscheint «–».
@@ -16,7 +18,7 @@ Sie zeigt Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung und Widerstand. M
 
 ## Pulsregelung
 
-Im Auswahlfeld «Pulsregelung» wird ein Bereich gewählt: 100–110, 110–120, 120–130 oder 130–140. Die App passt den Widerstand dann so an, dass der Puls in diesem Bereich bleibt. Die Logik steckt in `js/hr-control.js`.
+Im Auswahlfeld «Pulsregelung» wird ein Bereich gewählt: 100–110, 110–120, 120–130, 130–140, 140–150, 150–160 oder 160–170. Läuft die Regelung, zeigt das Feld den gewählten Bereich. Der erste Eintrag «START» schaltet sie wieder aus. Die App passt den Widerstand dann so an, dass der Puls in diesem Bereich bleibt. Die Logik steckt in `js/hr-control.js`.
 
 | Regel | Wert |
 |---|---|

@@ -24,6 +24,9 @@ export const HR_ZONES = Object.freeze([
   { low: 110, high: 120 },
   { low: 120, high: 130 },
   { low: 130, high: 140 },
+  { low: 140, high: 150 },
+  { low: 150, high: 160 },
+  { low: 160, high: 170 },
 ]);
 
 export const START_LEVEL = 5;
@@ -110,7 +113,7 @@ export class HeartRateController {
    *   change is due
    */
   tick({ nowS, level, cadence, busy }) {
-    if (!this.active) return { state: 'off', status: 'Aus' };
+    if (!this.active) return { state: 'off', status: 'Pulsbereich wählen' };
 
     if (cadence > 0) this.#lastCadenceAt = nowS;
     const lastSample = this.#samples.at(-1);
@@ -131,7 +134,7 @@ export class HeartRateController {
     const holdS = Math.ceil(this.#holdUntil - nowS);
     if (holdS > 0) {
       const text = { in: 'Puls im Bereich', below: 'Puls zu tief', above: 'Puls zu hoch' }[position];
-      return { state: position, status: `${text} · nächste Prüfung in ${holdS} s`, holdS };
+      return { state: position, status: `${text} · Prüfung in ${holdS} s`, holdS };
     }
 
     if (position === 'below' && trend < TREND_THRESHOLD && level < this.maxLevel) {
