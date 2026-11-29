@@ -24,7 +24,7 @@
  *   control          {granted}
  */
 import { BleDevice, errorText } from './ble-device.js';
-import { CHAR, CP_OPCODE, SERVICE, charName, describeProperties, shortUuid, uuid16 } from './uuids.js';
+import { CHAR, CP_OPCODE, SERVICE, charName, describeProperties, normalizeUuid, shortUuid, uuid16 } from './uuids.js';
 import {
   RANGE_DEFS, parseControlPointResponse, parseFeature, parseIndoorBikeData, parseMachineStatus,
   parseRange, parseTrainingStatus,
@@ -103,10 +103,31 @@ export class FtmsBike extends BleDevice {
     this.deviceInfo = await this.readDeviceInformation(server);
 
     const service = await this.q('Fitness Machine (0x1826) suchen', () => server.getPrimaryService(uuid16(SERVICE.FITNESS_MACHINE)));
-    const chars = await this.q('Charakteristiken auflisten', () => service.getCharacteristics());
-    this.#chars = new Map(chars.map((c) => [c.uuid, c]));
+    let chars = [];
+    try {
+      chars = await this.q('Charakteristiken auflisten', () => service.getCharacteristics());
+    } catch (error) {
+      this.logEvent('warn', `Charakteristiken auflisten fehlgeschlagen: ${errorText(error)}`);
+    }
+    // Key by the canonical form: Bluefy (iOS) reports "2AD2" instead of the 128-bit string.
+    this.#chars = new Map(chars.map((c) => [normalizeUuid(c.uuid), c]));
+
+    // Fallback: ask for each needed characteristic directly if the list lacks it.
+    const needed = [CHAR.FEATURE, CHAR.INDOOR_BIKE_DATA, CHAR.CONTROL_POINT, CHAR.MACHINE_STATUS,
+      CHAR.TRAINING_STATUS, ...Object.values(RANGE_DEFS).map((d) => d.uuid)];
+    for (const short of needed) {
+      if (this.#chars.has(uuid16(short))) continue;
+      try {
+        const c = await this.q(`${charName(uuid16(short))} einzeln suchen`, () => service.getCharacteristic(uuid16(short)));
+        this.#chars.set(uuid16(short), c);
+        chars.push(c);
+      } catch {
+        // Not offered by this device.
+      }
+    }
+
     this.characteristicList = chars.map((c) => ({
-      uuid: c.uuid, short: shortUuid(c.uuid), name: charName(c.uuid), properties: describeProperties(c.properties),
+      uuid: normalizeUuid(c.uuid), reported: c.uuid, short: shortUuid(c.uuid), name: charName(c.uuid), properties: describeProperties(c.properties),
     }));
     this.logEvent('info', `Gefundene Charakteristiken: ${this.characteristicList.map((c) => `${c.short} ${c.name} [${c.properties.join(', ')}]`).join('; ')}`,
       { data: this.characteristicList });

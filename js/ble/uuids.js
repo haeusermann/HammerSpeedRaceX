@@ -19,11 +19,23 @@ export function uuid16(short) {
 }
 
 /**
+ * Bring a UUID reported by the browser into the canonical lower-case 128-bit form.
+ * Chrome reports "00002ad2-0000-1000-8000-00805f9b34fb"; Bluefy on iOS passes on the
+ * CoreBluetooth form, which is "2AD2" for SIG-assigned UUIDs and upper case otherwise.
+ */
+export function normalizeUuid(uuid) {
+  const text = String(uuid).trim().toLowerCase();
+  if (/^[0-9a-f]{4}$/.test(text)) return `0000${text}${BASE_UUID_SUFFIX}`;
+  if (/^[0-9a-f]{8}$/.test(text)) return `${text}${BASE_UUID_SUFFIX}`;
+  return text;
+}
+
+/**
  * Shorten a canonical 128-bit UUID string to "0x2AD2" form when it is based on the
  * Bluetooth Base UUID; vendor-specific UUIDs are returned unchanged.
  */
 export function shortUuid(uuid) {
-  const match = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/i.exec(uuid);
+  const match = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/i.exec(normalizeUuid(uuid));
   return match ? `0x${match[1].toUpperCase()}` : uuid;
 }
 
