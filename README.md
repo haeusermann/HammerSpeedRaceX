@@ -8,7 +8,19 @@ PWA ohne Framework und ohne Build-Schritt. Sie verbindet sich per Web Bluetooth 
 
 Beim Start erscheint ein Infobildschirm («Quick-Start» am Bike wählen, Bike und Pulsuhr verbinden). Die Schaltfläche «zu den Verbindungen» schaltet in den Vollbildmodus und zeigt die Fahrseite. Auf dem Startbildschirm installiert, startet die App über das Manifest (`"display": "fullscreen"`) direkt ohne Browserleisten.
 
-Aufbau von oben nach unten: Verbindungsknöpfe, Widerstand (− / +, Schieberegler), Pulsregelung (Bereich links, Status rechts) und sechs Wertekacheln: Zeit, Distanz, Trittfrequenz, Herzfrequenz, Leistung, Kalorien. Die Kacheln zeigen oben links die Bezeichnung und oben rechts die Einheit, darunter den Wert. Er passt sich der Kachelgrösse an.
+Aufbau von oben nach unten: Verbindungsknöpfe, Widerstand (− / +, Schieberegler), Pulsregelung (Bereich links, Status rechts) und acht Wertekacheln in zwei Spalten (Trittfrequenz, Herzfrequenz / Verstrichene Zeit, Distanz / Geschwindigkeit, Leistung / Kalorien, Uhrzeit). Die Kacheln zeigen oben links die Bezeichnung und oben rechts die Einheit, darunter den Wert. Er passt sich der Kachelgrösse an.
+
+Schaltflächen in den Kacheln (die gewählte Anzeige bleibt auf dem Gerät gespeichert):
+
+| Kachel | Schaltflächen | Funktion |
+|---|---|---|
+| Trittfrequenz, Herzfrequenz, Geschwindigkeit | ● / Ø | aktueller Wert oder Durchschnitt |
+| Verstrichene Zeit | ⏸ / ▶, ↺ | Zeit anhalten und weiterlaufen lassen, Zeit zurücksetzen |
+| Kalorien | Cal / kJ | Anzeige in kcal oder in kJ (× 4.184) |
+
+- Die **Durchschnitte** gelten für den Zeitraum der Zeitanzeige. Sie werden einmal pro Sekunde erfasst, ruhen während der Pause und starten mit ↺ neu. Trittfrequenz und Geschwindigkeit zählen nur beim Treten, der Puls immer, solange das Bike Daten sendet.
+- Die **Zeit** ist die Zeit des Bikes abzüglich Pausen und Reset. Distanz und Kalorien kommen unverändert vom Bike und werden mit ↺ nicht zurückgesetzt.
+- Die **Uhrzeit** ist die Systemzeit des Mobilgeräts.
 
 - **− / +:** Tippen ändert eine Stufe. Gedrückt halten wiederholt jede Sekunde.
 - **Schieberegler:** Während des Ziehens zeigt der Titel «→ X». Gesendet wird beim Loslassen.
@@ -19,6 +31,19 @@ Aufbau von oben nach unten: Verbindungsknöpfe, Widerstand (− / +, Schieberegl
 - **Widerstand:** Gross angezeigt wird die Stufe, die das Bike meldet. Der erste Tipp geht von dieser Stufe aus, nicht vom unteren Ende des Bereichs. Weicht die Meldung vom Ziel ab, erscheint «Ziel X» in Orange.
 - Das Format des Widerstandsbefehls wird auf der Diagnoseseite gewählt und im Browser gespeichert (`localStorage`). Die Fahrseite übernimmt es. Standard ist SINT16 × 10.
 - Die Schaltfläche + ist bei der höchsten Stufe gesperrt, die das gewählte Format übertragen kann. Lehnt das Bike einen Befehl ab, gilt wieder die vom Bike gemeldete Stufe.
+
+## Bike für die nächste Person freigeben
+
+Das Bike akzeptiert nur eine Verbindung. Ein Handy, das nach dem Training mit offener Seite am Lenker liegt, würde es blockieren, denn der Wake Lock hält den Bildschirm an. Deshalb:
+
+| Auslöser | Verhalten |
+|---|---|
+| «Beenden» (oben rechts, nach Rückfrage) | Training sofort beenden |
+| 3 min keine Trittfrequenz, Seite sichtbar | Hinweis unten mit Countdown; «Weiterfahren» oder Treten bricht ab; nach 1 weiteren Minute beenden |
+| 3 min keine Trittfrequenz, App im Hintergrund oder Bildschirm gesperrt | sofort beenden (niemand sieht den Hinweis) |
+| Seite geschlossen oder verlassen | Bike und Pulsuhr aktiv trennen |
+
+Beenden heisst: Pulsregelung aus, Widerstand auf die tiefste Stufe, beide Geräte trennen (ohne automatisches Neuverbinden), Wake Lock freigeben, Werte löschen. Danach erscheint der Startbildschirm mit einem Hinweis, dass das Bike frei ist. Der Link «Diagnose» steht jetzt dort.
 
 ## Pulsregelung
 

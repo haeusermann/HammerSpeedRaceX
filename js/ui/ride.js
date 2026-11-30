@@ -1,5 +1,5 @@
 /**
- * Ride page: six large values, two resistance buttons and the heart-rate control.
+ * Ride page: eight value tiles (some with toggles), resistance buttons and the heart-rate control.
  * No Bluetooth logic lives here; this file only listens to module events and calls
  * their public methods (same split as diagnostics.js). The control logic itself is in
  * hr-control.js.
@@ -108,6 +108,7 @@ let hrAt = 0;
 bike.addEventListener('indoor-bike-data', (e) => {
   Object.assign(values, e.detail.values);
   lastPacketAt = performance.now();
+  if (e.detail.values.instantaneousCadence > 0) lastActiveAt = lastPacketAt;
   // The bike has reached the requested level: from now on its own report counts,
   // and we know that the bike follows the app's commands.
   if (target !== null && values.resistanceLevel === target) {
@@ -149,22 +150,43 @@ function scheduleRender() {
 
 const show = (id, text) => { $(id).textContent = text; };
 
+const KJ_PER_KCAL = 4.184;
+const clockFormat = new Intl.DateTimeFormat('de-CH', { hour: '2-digit', minute: '2-digit', hour12: false });
+
 function render() {
   const live = bikeLive();
   document.querySelector('.values').classList.toggle('stale', !live);
 
-  show('v-time', has(values.elapsedTime) ? formatDuration(values.elapsedTime) : '–');
-  $('v-time').toggleAttribute('data-long', values.elapsedTime >= 3600);
+  const elapsed = stopwatchSeconds();
+  show('v-time', has(elapsed) ? formatDuration(elapsed) : '–');
+  $('v-time').toggleAttribute('data-long', elapsed >= 3600);
+  $('time-tile').toggleAttribute('data-paused', stopwatch.paused);
+  const pauseButton = $('time-pause');
+  pauseButton.textContent = stopwatch.paused ? '▶︎' : '⏸︎';
+  pauseButton.title = stopwatch.paused ? 'Zeit weiterlaufen lassen' : 'Zeit anhalten';
+  pauseButton.setAttribute('aria-label', pauseButton.title);
+
   show('v-distance', has(values.totalDistance) ? formatNumber(values.totalDistance / 1000, 2) : '–');
-  show('v-cadence', has(values.instantaneousCadence) ? formatNumber(live ? values.instantaneousCadence : 0) : '–');
+  show('v-cadence', view.cadence === 'avg' ? formatAverage(stats.cadence)
+    : has(values.instantaneousCadence) ? formatNumber(live ? values.instantaneousCadence : 0) : '–');
+  show('v-speed', view.speed === 'avg' ? formatAverage(stats.speed, 1)
+    : has(values.instantaneousSpeed) ? formatNumber(live ? values.instantaneousSpeed : 0, 1) : '–');
   show('v-power', has(values.instantaneousPower) ? formatNumber(live ? values.instantaneousPower : 0) : '–');
-  show('v-energy', has(values.totalEnergy) ? formatNumber(values.totalEnergy) : '–');
+  const kj = view.energy === 'kj';
+  show('v-energy', has(values.totalEnergy) ? formatNumber(kj ? values.totalEnergy * KJ_PER_KCAL : values.totalEnergy) : '–');
+  show('energy-unit', kj ? 'kJ' : 'kcal');
+  show('v-clock', clockFormat.format(new Date()));
+
+  for (const button of document.querySelectorAll('.tool[data-view]')) {
+    button.setAttribute('aria-pressed', String(view[button.dataset.tile] === button.dataset.view));
+  }
 
   const heart = currentHeartRate();
-  show('v-hr', heart ? String(heart.bpm) : '–');
-  show('hr-source', heart?.source ?? '');
+  const hrAverage = view.hr === 'avg';
+  show('v-hr', hrAverage ? formatAverage(stats.hr) : heart ? String(heart.bpm) : '–');
+  show('hr-source', hrAverage ? '' : heart?.source ?? '');
   const hrTile = $('hr-tile');
-  if (heart && control.zone) {
+  if (!hrAverage && heart && control.zone) {
     hrTile.dataset.zone = heart.bpm < control.zone.low ? 'below' : heart.bpm > control.zone.high ? 'above' : 'in';
   } else {
     delete hrTile.dataset.zone;
@@ -172,6 +194,90 @@ function render() {
 
   renderResistance();
   renderControl();
+  $('end-session').hidden = !sessionOpen();
+}
+
+// ======================================================================================
+// Stopwatch, averages and display toggles
+// ======================================================================================
+//
+// The bike's own elapsed time keeps running; the app shows it relative to an offset.
+// Pause freezes the shown time, resume moves the offset by the paused duration, reset
+// sets the offset to the bike's current time. The averages belong to the same period:
+// they are sampled once per second while the stopwatch runs, and reset with it.
+// Speed and cadence are averaged while pedalling only (like a bike computer's moving
+// average), the heart rate whenever the bike is live.
+
+const stopwatch = { offset: 0, paused: false, frozen: 0 };
+const newStats = () => ({ speed: { sum: 0, n: 0 }, cadence: { sum: 0, n: 0 }, hr: { sum: 0, n: 0 } });
+let stats = newStats();
+
+function stopwatchSeconds() {
+  if (stopwatch.paused) return stopwatch.frozen;
+  if (!has(values.elapsedTime)) return null;
+  // The bike restarted its timer (e.g. a new Quick-Start): follow it from zero.
+  if (values.elapsedTime < stopwatch.offset) stopwatch.offset = 0;
+  return values.elapsedTime - stopwatch.offset;
+}
+
+function resetStopwatch() {
+  stopwatch.offset = values.elapsedTime ?? 0;
+  stopwatch.frozen = 0;
+  stats = newStats();
+}
+
+$('time-pause').addEventListener('click', () => {
+  if (stopwatch.paused) {
+    stopwatch.offset = (values.elapsedTime ?? 0) - stopwatch.frozen;
+    stopwatch.paused = false;
+  } else {
+    stopwatch.frozen = stopwatchSeconds() ?? 0;
+    stopwatch.paused = true;
+  }
+  log.add({ device: 'app', text: stopwatch.paused ? 'Zeit angehalten' : 'Zeit läuft weiter' });
+  scheduleRender();
+});
+
+$('time-reset').addEventListener('click', () => {
+  resetStopwatch();
+  log.add({ device: 'app', text: 'Zeit und Durchschnittswerte zurückgesetzt' });
+  scheduleRender();
+});
+
+function addSample(stat, value) {
+  stat.sum += value;
+  stat.n += 1;
+}
+
+/** Called once per second from controlTick. */
+function sampleStats(heart) {
+  if (stopwatch.paused || !bikeLive()) return;
+  if (heart) addSample(stats.hr, heart.bpm);
+  if (values.instantaneousCadence > 0) {
+    addSample(stats.cadence, values.instantaneousCadence);
+    if (has(values.instantaneousSpeed)) addSample(stats.speed, values.instantaneousSpeed);
+  }
+}
+
+function formatAverage(stat, decimals = 0) {
+  return stat.n > 0 ? formatNumber(stat.sum / stat.n, decimals) : '–';
+}
+
+/** Which variant each toggle tile shows; remembered on this device. */
+const VIEW_KEY = 'bike-view-v1';
+const view = { cadence: 'now', hr: 'now', speed: 'now', energy: 'kcal' };
+try {
+  Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY)) ?? {});
+} catch {
+  // no storage (private mode): defaults
+}
+
+for (const button of document.querySelectorAll('.tool[data-view]')) {
+  button.addEventListener('click', () => {
+    view[button.dataset.tile] = button.dataset.view;
+    try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* not stored */ }
+    scheduleRender();
+  });
 }
 
 // ======================================================================================
@@ -409,12 +515,14 @@ let controlResult = control.tick({ nowS: nowS(), level: null, cadence: null, bus
 
 /** Once per second: feed the heart rate, let the controller decide, apply its level. */
 function controlTick() {
+  checkIdle();
   const t = nowS();
   // A sent level that the bike does not report after a while: it ignores the commands.
   if (target !== null && !sending && performance.now() - targetAt > FOLLOW_TIMEOUT_MS) follows = false;
 
   const heart = currentHeartRate();
   if (heart) control.addSample(t, heart.bpm);
+  sampleStats(heart);
 
   const live = bikeLive();
   controlResult = control.tick({
@@ -442,6 +550,124 @@ function renderControl() {
 setInterval(controlTick, 1000);
 
 // ======================================================================================
+// End of session: free the bike for the next person
+// ======================================================================================
+//
+// The bike accepts only one connection. A phone left on the handlebar with the page
+// open (wake lock keeps it awake) would block the bike for the next person, so:
+//   1. "Beenden" in the top bar ends the session on purpose.
+//   2. After IDLE_WARN_MS without pedalling a banner counts down IDLE_GRACE_MS;
+//      "Weiterfahren" or pedalling cancels it, otherwise the session ends.
+//   3. With the page in the background or the screen locked nobody can see the
+//      banner, so the session ends right after IDLE_WARN_MS.
+//   4. Closing the page disconnects explicitly (pagehide).
+// Ending a session: heart-rate control off, resistance back to the lowest level (so the
+// next person does not start at level 25), both devices disconnected without automatic
+// reconnect, wake lock released, values cleared, start screen shown.
+
+const IDLE_WARN_MS = 3 * 60_000;
+const IDLE_GRACE_MS = 60_000;
+const END_COMMAND_TIMEOUT_MS = 2500;
+
+let lastActiveAt = performance.now();
+let ending = false;
+
+bike.addEventListener('status', (e) => {
+  // A fresh connection gets the full idle time to start pedalling.
+  if (e.detail.state === STATE.CONNECTED) lastActiveAt = performance.now();
+});
+
+function sessionOpen() {
+  return bike.state !== STATE.DISCONNECTED || hr.state !== STATE.DISCONNECTED;
+}
+
+function checkIdle() {
+  const banner = $('idle-banner');
+  if (ending || (bike.state !== STATE.CONNECTED && bike.state !== STATE.RECONNECTING)) {
+    banner.hidden = true;
+    return;
+  }
+  const idleMs = performance.now() - lastActiveAt;
+  if (idleMs >= IDLE_WARN_MS + IDLE_GRACE_MS || (document.hidden && idleMs >= IDLE_WARN_MS)) {
+    banner.hidden = true;
+    endSession(`Nach ${Math.round(idleMs / 60_000)} Minuten ohne Treten wurde das Bike automatisch getrennt. Es ist frei für die nächste Person.`);
+    return;
+  }
+  banner.hidden = idleMs < IDLE_WARN_MS;
+  if (!banner.hidden) {
+    const left = Math.max(0, Math.ceil((IDLE_WARN_MS + IDLE_GRACE_MS - idleMs) / 1000));
+    show('idle-text', `Seit ${Math.floor(idleMs / 60_000)} Minuten kein Treten. Das Bike wird in ${left} s getrennt.`);
+  }
+}
+
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('Zeitüberschreitung')), ms))]);
+}
+
+async function endSession(note) {
+  if (ending) return;
+  ending = true;
+  log.add({ device: 'app', text: `Training beendet: ${note}` });
+  try {
+    if (control.active) {
+      control.setZone(null, nowS());
+      zoneSelect.value = '';
+    }
+    // Best effort: leave the bike at an easy level. A failure must not keep it connected.
+    const reported = reportedLevel();
+    if (bike.state === STATE.CONNECTED && has(reported) && reported > limits.min) {
+      try {
+        await withTimeout(bike.setResistanceLevel(limits.min, loadResistanceEncoding()), END_COMMAND_TIMEOUT_MS);
+      } catch (error) {
+        log.add({ level: 'warn', device: 'app', text: `Widerstand beim Beenden nicht zurückgesetzt: ${errorText(error)}` });
+      }
+    }
+    // disconnect() also stops a running automatic reconnect.
+    await Promise.allSettled([
+      bike.state !== STATE.DISCONNECTED ? bike.disconnect() : null,
+      hr.state !== STATE.DISCONNECTED ? hr.disconnect() : null,
+    ]);
+    wakeLock.disable().catch(() => {});
+
+    for (const key of Object.keys(values)) delete values[key];
+    stopwatch.paused = false;
+    resetStopwatch();
+    target = null;
+    hrValue = null;
+    lastPacketAt = 0;
+    showMessage(null);
+    $('idle-banner').hidden = true;
+
+    $('intro-note').textContent = note;
+    $('intro-note').hidden = false;
+    $('intro').hidden = false;
+  } finally {
+    ending = false;
+    scheduleRender();
+  }
+}
+
+$('end-session').addEventListener('click', () => {
+  if (confirm('Training beenden und Bike sowie Pulsuhr trennen?')) {
+    endSession('Training beendet. Das Bike ist frei für die nächste Person.');
+  }
+});
+
+$('idle-keep').addEventListener('click', () => {
+  lastActiveAt = performance.now();
+  checkIdle();
+});
+
+// Timers are throttled in the background: check as soon as the visibility changes.
+document.addEventListener('visibilitychange', checkIdle);
+
+// Page closed or left: disconnect explicitly instead of relying on the browser.
+window.addEventListener('pagehide', () => {
+  if (bike.state !== STATE.DISCONNECTED) bike.disconnect();
+  if (hr.state !== STATE.DISCONNECTED) hr.disconnect();
+});
+
+// ======================================================================================
 // Start screen and fullscreen
 // ======================================================================================
 
@@ -459,6 +685,7 @@ function enterFullscreen() {
 $('intro-go').addEventListener('click', () => {
   enterFullscreen();
   $('intro').hidden = true;
+  $('intro-note').hidden = true;
   $('bike-connect').focus();
 });
 

@@ -5,7 +5,7 @@
  * on the next reload without bumping a version; offline the last fetched copy is used.
  * Bump CACHE_NAME when the file list changes.
  */
-const CACHE_NAME = 'bike-shell-v8';
+const CACHE_NAME = 'bike-shell-v10';
 
 // "./" instead of "./index.html": `npx serve` redirects /index.html → /, and a
 // redirected response must not be served for a navigation request.

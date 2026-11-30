@@ -13,21 +13,28 @@
 </head>
 <body>
   <section id="intro" class="intro" aria-labelledby="intro-title">
+    <p id="intro-note" class="note" role="status" hidden></p>
     <h1 id="intro-title">Vor dem Start</h1>
     <ol>
       <li>Starte das Bike im Modus «Quick-Start».</li>
       <li>Verbinde Bike (=10018) und deine Pulsuhr mit der App.</li>
     </ol>
     <button id="intro-go" class="go">zu den Verbindungen</button>
+    <a href="diagnose.html" class="link">Diagnose</a>
   </section>
 
   <header class="bar">
     <button id="bike-connect" class="conn" data-state="disconnected">Bike verbinden</button>
     <button id="hr-connect" class="conn" data-state="disconnected">Puls verbinden</button>
-    <a href="diagnose.html" class="link">Diagnose</a>
+    <button id="end-session" class="end" hidden>Beenden</button>
   </header>
 
   <p id="message" class="message" role="status" hidden></p>
+
+  <div id="idle-banner" class="idle" role="alert" hidden>
+    <span id="idle-text"></span>
+    <button id="idle-keep" class="keep">Weiterfahren</button>
+  </div>
 
   <main class="layout">
     <!-- Resistance: directly below the connection buttons -->
@@ -59,30 +66,60 @@
     </section>
 
     <!-- Values -->
+    <!-- Values: 2 columns, read row by row. Tiles with buttons have a .tools group left of the value.
+         Toggle buttons carry data-view; the active one gets aria-pressed="true". -->
     <div class="values">
-      <section class="tile metric">
-        <div class="head"><h2>Zeit</h2></div>
+      <section class="tile metric with-tools" id="cadence-tile">
+        <div class="head"><h2>Trittfrequenz</h2><span class="unit">U/min</span></div>
+        <div class="tools" role="group" aria-label="Anzeige Trittfrequenz">
+          <button class="tool" data-tile="cadence" data-view="now" aria-label="aktuell" title="aktuell">●</button>
+          <button class="tool" data-tile="cadence" data-view="avg" aria-label="Durchschnitt" title="Durchschnitt">Ø</button>
+        </div>
+        <output id="v-cadence" class="value">–</output>
+      </section>
+      <section class="tile metric with-tools" id="hr-tile">
+        <div class="head"><h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2><span class="unit">bpm</span></div>
+        <div class="tools" role="group" aria-label="Anzeige Herzfrequenz">
+          <button class="tool" data-tile="hr" data-view="now" aria-label="aktuell" title="aktuell">●</button>
+          <button class="tool" data-tile="hr" data-view="avg" aria-label="Durchschnitt" title="Durchschnitt">Ø</button>
+        </div>
+        <output id="v-hr" class="value">–</output>
+      </section>
+      <section class="tile metric with-tools" id="time-tile">
+        <div class="head"><h2>Verstrichene Zeit</h2></div>
+        <div class="tools">
+          <button id="time-pause" class="tool" aria-label="Zeit anhalten" title="Zeit anhalten">⏸&#xFE0E;</button>
+          <button id="time-reset" class="tool" aria-label="Zeit zurücksetzen" title="Zeit zurücksetzen">↺</button>
+        </div>
         <output id="v-time" class="value">–</output>
       </section>
       <section class="tile metric">
         <div class="head"><h2>Distanz</h2><span class="unit">km</span></div>
         <output id="v-distance" class="value">–</output>
       </section>
-      <section class="tile metric">
-        <div class="head"><h2>Trittfrequenz</h2><span class="unit">U/min</span></div>
-        <output id="v-cadence" class="value">–</output>
+      <section class="tile metric with-tools" id="speed-tile">
+        <div class="head"><h2>Geschwindigkeit</h2><span class="unit">km/h</span></div>
+        <div class="tools" role="group" aria-label="Anzeige Geschwindigkeit">
+          <button class="tool" data-tile="speed" data-view="now" aria-label="aktuell" title="aktuell">●</button>
+          <button class="tool" data-tile="speed" data-view="avg" aria-label="Durchschnitt" title="Durchschnitt">Ø</button>
+        </div>
+        <output id="v-speed" class="value">–</output>
       </section>
-      <section class="tile metric" id="hr-tile">
-        <div class="head"><h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2><span class="unit">bpm</span></div>
-        <output id="v-hr" class="value">–</output>
-      </section>
       <section class="tile metric">
-        <div class="head"><h2>Leistung <span class="sub">geschätzt</span></h2><span class="unit">W</span></div>
+        <div class="head"><h2>Leistung</h2><span class="unit">W</span></div>
         <output id="v-power" class="value">–</output>
       </section>
-      <section class="tile metric">
-        <div class="head"><h2>Kalorien <span class="sub">geschätzt</span></h2><span class="unit">kcal</span></div>
+      <section class="tile metric with-tools" id="energy-tile">
+        <div class="head"><h2>Kalorien</h2><span id="energy-unit" class="unit">kcal</span></div>
+        <div class="tools" role="group" aria-label="Einheit Energie">
+          <button class="tool text" data-tile="energy" data-view="kcal" aria-label="Kilokalorien" title="Kilokalorien">Cal</button>
+          <button class="tool text" data-tile="energy" data-view="kj" aria-label="Kilojoule" title="Kilojoule">kJ</button>
+        </div>
         <output id="v-energy" class="value">–</output>
+      </section>
+      <section class="tile metric">
+        <div class="head"><h2>Uhrzeit</h2></div>
+        <output id="v-clock" class="value">–</output>
       </section>
     </div>
   </main>
