@@ -14,9 +14,9 @@ Schaltflächen in den Kacheln (die gewählte Anzeige bleibt auf dem Gerät gespe
 
 | Kachel | Schaltflächen | Funktion |
 |---|---|---|
-| Trittfrequenz, Herzfrequenz, Geschwindigkeit | ● / Ø | aktueller Wert oder Durchschnitt |
-| Verstrichene Zeit | ⏸ / ▶, ↺ | Zeit anhalten und weiterlaufen lassen, Zeit zurücksetzen |
-| Kalorien | Cal / kJ | Anzeige in kcal oder in kJ (× 4.184) |
+| Trittfrequenz, Herzfrequenz, Geschwindigkeit | Ø (eine Schaltfläche) | wechselt zwischen aktuellem Wert und Durchschnitt; im Durchschnittsmodus steht ein kleines Ø vor dem Wert |
+| Verstrichene Zeit | Pause / Play, ↺ (untereinander) | Zeit anhalten und weiterlaufen lassen, Zeit zurücksetzen |
+| Kalorien | Cal / kJ (untereinander) | Anzeige in kcal oder in kJ (× 4.184) |
 
 - Die **Durchschnitte** gelten für den Zeitraum der Zeitanzeige. Sie werden einmal pro Sekunde erfasst, ruhen während der Pause und starten mit ↺ neu. Trittfrequenz und Geschwindigkeit zählen nur beim Treten, der Puls immer, solange das Bike Daten sendet.
 - Die **Zeit** ist die Zeit des Bikes abzüglich Pausen und Reset. Distanz und Kalorien kommen unverändert vom Bike und werden mit ↺ nicht zurückgesetzt.

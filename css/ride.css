@@ -131,21 +131,39 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* "1:02:03" has almost twice as many characters as "7:14". */
 .metric .value[data-long] { font-size: min(calc(100cqh - 1.15rem), 19cqi); }
 /* Tiles with buttons: buttons left, value centred in the remaining width. */
-.metric.with-tools .value { grid-column: 2; font-size: min(calc(100cqh - 1.15rem), 22cqi); }
-.metric.with-tools .value[data-long] { font-size: min(calc(100cqh - 1.15rem), 15cqi); }
+.metric.with-tools .value { grid-column: 2; font-size: min(calc(100cqh - 1.15rem), 26cqi); }
+.metric.with-tools .value[data-long] { font-size: min(calc(100cqh - 1.15rem), 17cqi); }
 .values.stale .value:not(#v-clock) { color: var(--muted); }
 
 .tools { grid-column: 1; align-self: center; display: flex; gap: 4px; }
+/* Two buttons on top of each other, over the full tile height (label and value move right). */
+.metric:has(.tools.stack) .head { grid-column: 2; }
+.tools.stack { grid-row: 1 / -1; align-self: stretch; flex-direction: column; justify-content: center; gap: 3px; }
+.tools.stack .tool { flex: 1 1 0; height: auto; min-height: 0; max-height: 30px; }
+
 .tool {
+  display: grid; place-items: center;
   width: 28px; height: 28px; padding: 0;
   border-radius: 8px; border: 1px solid var(--border); background: transparent;
   color: var(--muted); font-size: 0.95rem; line-height: 1;
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
-.tool.text { width: auto; min-width: 30px; padding: 0 5px; font-size: 0.75rem; font-weight: 600; }
+.tool.text { width: 34px; font-size: 0.72rem; font-weight: 600; }
 .tool[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--bg); }
 .tool:active { border-color: var(--accent); }
-/* Paused stopwatch: value in warning colour. */
+.icon { width: 13px; height: 13px; fill: currentColor; }
+
+/* Average mode: a small Ø (label size), vertically centred in front of the value.
+   Current values get no mark. */
+.metric .value[data-avg] { display: flex; align-items: center; gap: 0.25em; }
+.metric .value[data-avg]::before {
+  content: "Ø";
+  font-size: 0.68rem; font-weight: 700; color: var(--accent);
+}
+
+/* Stopwatch: pause icon while running, play icon while paused; paused value in warning colour. */
+#time-pause .play, #time-tile[data-paused] #time-pause .pause { display: none; }
+#time-tile[data-paused] #time-pause .play { display: block; }
 #time-tile[data-paused] .value { color: var(--warn); }
 #time-tile[data-paused] #time-pause { border-color: var(--warn); color: var(--warn); }
 

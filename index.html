@@ -67,28 +67,31 @@
 
     <!-- Values -->
     <!-- Values: 2 columns, read row by row. Tiles with buttons have a .tools group left of the value.
-         Toggle buttons carry data-view; the active one gets aria-pressed="true". -->
+         Average tiles: one button (data-toggle); in average mode the value gets data-avg (Ø in front, via CSS).
+         Energy: two unit buttons (data-view); the active one gets aria-pressed="true". -->
     <div class="values">
       <section class="tile metric with-tools" id="cadence-tile">
         <div class="head"><h2>Trittfrequenz</h2><span class="unit">U/min</span></div>
-        <div class="tools" role="group" aria-label="Anzeige Trittfrequenz">
-          <button class="tool" data-tile="cadence" data-view="now" aria-label="aktuell" title="aktuell">●</button>
-          <button class="tool" data-tile="cadence" data-view="avg" aria-label="Durchschnitt" title="Durchschnitt">Ø</button>
+        <div class="tools">
+          <button class="tool" data-toggle="cadence" aria-pressed="false" aria-label="Durchschnitt anzeigen" title="Durchschnitt anzeigen">Ø</button>
         </div>
         <output id="v-cadence" class="value">–</output>
       </section>
       <section class="tile metric with-tools" id="hr-tile">
         <div class="head"><h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2><span class="unit">bpm</span></div>
-        <div class="tools" role="group" aria-label="Anzeige Herzfrequenz">
-          <button class="tool" data-tile="hr" data-view="now" aria-label="aktuell" title="aktuell">●</button>
-          <button class="tool" data-tile="hr" data-view="avg" aria-label="Durchschnitt" title="Durchschnitt">Ø</button>
+        <div class="tools">
+          <button class="tool" data-toggle="hr" aria-pressed="false" aria-label="Durchschnitt anzeigen" title="Durchschnitt anzeigen">Ø</button>
         </div>
         <output id="v-hr" class="value">–</output>
       </section>
       <section class="tile metric with-tools" id="time-tile">
         <div class="head"><h2>Verstrichene Zeit</h2></div>
-        <div class="tools">
-          <button id="time-pause" class="tool" aria-label="Zeit anhalten" title="Zeit anhalten">⏸&#xFE0E;</button>
+        <div class="tools stack">
+          <!-- Pause and play as drawn icons of the same size; CSS shows the matching one. -->
+          <button id="time-pause" class="tool" aria-label="Zeit anhalten" title="Zeit anhalten">
+            <svg class="icon pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            <svg class="icon play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+          </button>
           <button id="time-reset" class="tool" aria-label="Zeit zurücksetzen" title="Zeit zurücksetzen">↺</button>
         </div>
         <output id="v-time" class="value">–</output>
@@ -99,9 +102,8 @@
       </section>
       <section class="tile metric with-tools" id="speed-tile">
         <div class="head"><h2>Geschwindigkeit</h2><span class="unit">km/h</span></div>
-        <div class="tools" role="group" aria-label="Anzeige Geschwindigkeit">
-          <button class="tool" data-tile="speed" data-view="now" aria-label="aktuell" title="aktuell">●</button>
-          <button class="tool" data-tile="speed" data-view="avg" aria-label="Durchschnitt" title="Durchschnitt">Ø</button>
+        <div class="tools">
+          <button class="tool" data-toggle="speed" aria-pressed="false" aria-label="Durchschnitt anzeigen" title="Durchschnitt anzeigen">Ø</button>
         </div>
         <output id="v-speed" class="value">–</output>
       </section>
@@ -111,7 +113,7 @@
       </section>
       <section class="tile metric with-tools" id="energy-tile">
         <div class="head"><h2>Kalorien</h2><span id="energy-unit" class="unit">kcal</span></div>
-        <div class="tools" role="group" aria-label="Einheit Energie">
+        <div class="tools stack" role="group" aria-label="Einheit Energie">
           <button class="tool text" data-tile="energy" data-view="kcal" aria-label="Kilokalorien" title="Kilokalorien">Cal</button>
           <button class="tool text" data-tile="energy" data-view="kj" aria-label="Kilojoule" title="Kilojoule">kJ</button>
         </div>

@@ -162,7 +162,6 @@ function render() {
   $('v-time').toggleAttribute('data-long', elapsed >= 3600);
   $('time-tile').toggleAttribute('data-paused', stopwatch.paused);
   const pauseButton = $('time-pause');
-  pauseButton.textContent = stopwatch.paused ? '▶︎' : '⏸︎';
   pauseButton.title = stopwatch.paused ? 'Zeit weiterlaufen lassen' : 'Zeit anhalten';
   pauseButton.setAttribute('aria-label', pauseButton.title);
 
@@ -180,6 +179,13 @@ function render() {
   for (const button of document.querySelectorAll('.tool[data-view]')) {
     button.setAttribute('aria-pressed', String(view[button.dataset.tile] === button.dataset.view));
   }
+  for (const button of document.querySelectorAll('.tool[data-toggle]')) {
+    const average = view[button.dataset.toggle] === 'avg';
+    button.setAttribute('aria-pressed', String(average));
+    button.title = average ? 'Aktuellen Wert anzeigen' : 'Durchschnitt anzeigen';
+    button.setAttribute('aria-label', button.title);
+  }
+  for (const tile of ['cadence', 'hr', 'speed']) $(`v-${tile}`).toggleAttribute('data-avg', view[tile] === 'avg');
 
   const heart = currentHeartRate();
   const hrAverage = view.hr === 'avg';
@@ -272,12 +278,20 @@ try {
   // no storage (private mode): defaults
 }
 
+function setView(tile, mode) {
+  view[tile] = mode;
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* not stored */ }
+  scheduleRender();
+}
+
+// Energy: one button per unit.
 for (const button of document.querySelectorAll('.tool[data-view]')) {
-  button.addEventListener('click', () => {
-    view[button.dataset.tile] = button.dataset.view;
-    try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* not stored */ }
-    scheduleRender();
-  });
+  button.addEventListener('click', () => setView(button.dataset.tile, button.dataset.view));
+}
+// Cadence, heart rate, speed: one button switches between current value and average.
+for (const button of document.querySelectorAll('.tool[data-toggle]')) {
+  const tile = button.dataset.toggle;
+  button.addEventListener('click', () => setView(tile, view[tile] === 'avg' ? 'now' : 'avg'));
 }
 
 // ======================================================================================
