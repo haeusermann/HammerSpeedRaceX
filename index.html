@@ -36,6 +36,23 @@
     <button id="idle-keep" class="keep">Weiterfahren</button>
   </div>
 
+  <!-- Countdown settings: opened with the hourglass in the timer tile. -->
+  <div id="countdown-panel" class="sheet" hidden>
+    <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="countdown-title">
+      <h2 id="countdown-title">Countdown</h2>
+      <div class="cd-row">
+        <button id="cd-minus" class="step" aria-label="eine Minute weniger (gedrückt halten: schneller)">−</button>
+        <output id="cd-value" class="cd-value">20 min</output>
+        <button id="cd-plus" class="step" aria-label="eine Minute mehr (gedrückt halten: schneller)">+</button>
+      </div>
+      <div class="cd-actions">
+        <button id="cd-start" class="go">Countdown starten</button>
+        <button id="cd-stop" class="cd-secondary" hidden>Countdown beenden</button>
+        <button id="cd-close" class="cd-secondary">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+
   <main class="layout">
     <!-- Resistance: directly below the connection buttons -->
     <section class="tile resistance">
@@ -45,9 +62,9 @@
         <span id="res-hint" class="hint" hidden></span>
       </div>
       <div class="res-row">
-        <button id="res-minus" class="step" aria-label="Widerstand verringern (gedrückt halten: jede Sekunde eine Stufe)" disabled>−</button>
+        <button id="res-minus" class="step" aria-label="Widerstand verringern (gedrückt halten: schnell weiter)" disabled>−</button>
         <output id="v-resistance" class="value">–</output>
-        <button id="res-plus" class="step" aria-label="Widerstand erhöhen (gedrückt halten: jede Sekunde eine Stufe)" disabled>+</button>
+        <button id="res-plus" class="step" aria-label="Widerstand erhöhen (gedrückt halten: schnell weiter)" disabled>+</button>
       </div>
       <input id="res-slider" class="slider" type="range" min="1" max="32" step="1" value="1" aria-label="Widerstand" disabled>
     </section>
@@ -65,27 +82,26 @@
       </div>
     </section>
 
-    <!-- Values -->
-    <!-- Values: 2 columns, read row by row. Tiles with buttons have a .tools group left of the value.
-         Average tiles: one button (data-toggle), filled blue (aria-pressed) in average mode.
-         Energy: one button showing the other unit (pure switch, no pressed state). -->
+    <!-- Values: 2 columns, read row by row.
+         Tiles with data-cycle switch their view when tapped (current → Ø → MAX, or kcal ↔ kJ).
+         Only the timer has buttons: pause/play and reset on the left, the countdown settings (hourglass) top right. -->
     <div class="values">
-      <section class="tile metric with-tools" id="cadence-tile">
+      <section class="tile metric tap" id="cadence-tile" data-cycle="cadence" role="button" tabindex="0" aria-label="Trittfrequenz, tippen: aktuell, Durchschnitt, Maximum">
         <div class="head"><h2>Trittfrequenz</h2><span class="unit">U/min</span></div>
-        <div class="tools">
-          <button class="tool" data-toggle="cadence" aria-pressed="false" aria-label="Durchschnitt anzeigen" title="Durchschnitt anzeigen">Ø</button>
-        </div>
         <output id="v-cadence" class="value">–</output>
       </section>
-      <section class="tile metric with-tools" id="hr-tile">
+      <section class="tile metric tap" id="hr-tile" data-cycle="hr" role="button" tabindex="0" aria-label="Herzfrequenz, tippen: aktuell, Durchschnitt, Maximum">
         <div class="head"><h2>Herzfrequenz <span id="hr-source" class="sub"></span></h2><span class="unit">bpm</span></div>
-        <div class="tools">
-          <button class="tool" data-toggle="hr" aria-pressed="false" aria-label="Durchschnitt anzeigen" title="Durchschnitt anzeigen">Ø</button>
-        </div>
         <output id="v-hr" class="value">–</output>
       </section>
       <section class="tile metric with-tools" id="time-tile">
-        <div class="head"><h2>Timer</h2></div>
+        <div class="head">
+          <h2 id="time-label">Timer</h2>
+          <!-- Hourglass: opens the countdown settings. -->
+          <button id="countdown-open" class="pick" aria-haspopup="dialog" aria-controls="countdown-panel" aria-label="Countdown einstellen" title="Countdown einstellen">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M8 3v3l4 6 4-6V3M8 21v-3l4-6 4 6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
         <div class="tools stack">
           <!-- Pause and play as drawn icons of the same size; CSS shows the matching one. -->
           <button id="time-pause" class="tool" aria-label="Zeit anhalten" title="Zeit anhalten">
@@ -100,22 +116,16 @@
         <div class="head"><h2>Distanz</h2><span class="unit">km</span></div>
         <output id="v-distance" class="value">–</output>
       </section>
-      <section class="tile metric with-tools" id="speed-tile">
-        <div class="head"><h2>Geschwindigkeit</h2><span class="unit">km/h</span></div>
-        <div class="tools">
-          <button class="tool" data-toggle="speed" aria-pressed="false" aria-label="Durchschnitt anzeigen" title="Durchschnitt anzeigen">Ø</button>
-        </div>
+      <section class="tile metric tap" id="speed-tile" data-cycle="speed" role="button" tabindex="0" aria-label="Speed, tippen: aktuell, Durchschnitt, Maximum">
+        <div class="head"><h2>Speed</h2><span class="unit">km/h</span></div>
         <output id="v-speed" class="value">–</output>
       </section>
-      <section class="tile metric">
+      <section class="tile metric tap" id="power-tile" data-cycle="power" role="button" tabindex="0" aria-label="Leistung, tippen: aktuell, Durchschnitt, Maximum">
         <div class="head"><h2>Leistung</h2><span class="unit">W</span></div>
         <output id="v-power" class="value">–</output>
       </section>
-      <section class="tile metric with-tools" id="energy-tile">
+      <section class="tile metric tap" id="energy-tile" data-cycle="energy" role="button" tabindex="0" aria-label="Kalorien, tippen: kcal oder kJ">
         <div class="head"><h2>Kalorien</h2><span id="energy-unit" class="unit">kcal</span></div>
-        <div class="tools">
-          <button id="energy-switch" class="tool text" aria-label="auf kJ umschalten" title="auf kJ umschalten">kJ</button>
-        </div>
         <output id="v-energy" class="value">–</output>
       </section>
       <section class="tile metric">

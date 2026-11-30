@@ -18,6 +18,9 @@ import { HR_ZONES, HeartRateController } from '../hr-control.js';
 const STALE_AFTER_MS = 3000;
 /** A heart-rate value older than this is not shown and not used for control. */
 const HR_MAX_AGE_MS = 5000;
+/** Holding a − / + button (resistance, countdown): first repeat after the delay, then every REPEAT_MS. */
+const REPEAT_DELAY_MS = 450;
+const REPEAT_MS = 120;
 
 const ONE_CONNECTION_HINT = 'Zwift, Kinomap und die Hammer-App schliessen (auch auf anderen Geräten), denn das Bike akzeptiert nur eine Verbindung.';
 
@@ -157,43 +160,24 @@ function render() {
   const live = bikeLive();
   document.querySelector('.values').classList.toggle('stale', !live);
 
-  const elapsed = stopwatchSeconds();
-  show('v-time', has(elapsed) ? formatDuration(elapsed) : '–');
-  $('v-time').toggleAttribute('data-long', elapsed >= 3600);
-  $('time-tile').toggleAttribute('data-paused', stopwatch.paused);
-  const pauseButton = $('time-pause');
-  pauseButton.title = stopwatch.paused ? 'Zeit weiterlaufen lassen' : 'Zeit anhalten';
-  pauseButton.setAttribute('aria-label', pauseButton.title);
+  renderTimer();
 
   show('v-distance', has(values.totalDistance) ? formatNumber(values.totalDistance / 1000, 2) : '–');
-  show('v-cadence', view.cadence === 'avg' ? formatAverage(stats.cadence)
-    : has(values.instantaneousCadence) ? formatNumber(live ? values.instantaneousCadence : 0) : '–');
-  show('v-speed', view.speed === 'avg' ? formatAverage(stats.speed, 1)
-    : has(values.instantaneousSpeed) ? formatNumber(live ? values.instantaneousSpeed : 0, 1) : '–');
-  show('v-power', has(values.instantaneousPower) ? formatNumber(live ? values.instantaneousPower : 0) : '–');
+  const current = (key, decimals = 0) => (has(values[key]) ? formatNumber(live ? values[key] : 0, decimals) : '–');
+  showStat('v-cadence', view.cadence, current('instantaneousCadence'), stats.cadence);
+  showStat('v-speed', view.speed, current('instantaneousSpeed', 1), stats.speed, 1);
+  showStat('v-power', view.power, current('instantaneousPower'), stats.power);
   const kj = view.energy === 'kj';
   show('v-energy', has(values.totalEnergy) ? formatNumber(kj ? values.totalEnergy * KJ_PER_KCAL : values.totalEnergy) : '–');
   show('energy-unit', kj ? 'kJ' : 'kcal');
-  // The switch shows the unit it switches to; the active unit is next to the label.
-  const energySwitch = $('energy-switch');
-  energySwitch.textContent = kj ? 'kcal' : 'kJ';
-  energySwitch.title = kj ? 'auf kcal umschalten' : 'auf kJ umschalten';
-  energySwitch.setAttribute('aria-label', energySwitch.title);
   show('v-clock', clockFormat.format(new Date()));
 
-  for (const button of document.querySelectorAll('.tool[data-toggle]')) {
-    const average = view[button.dataset.toggle] === 'avg';
-    button.setAttribute('aria-pressed', String(average));
-    button.title = average ? 'Aktuellen Wert anzeigen' : 'Durchschnitt anzeigen';
-    button.setAttribute('aria-label', button.title);
-  }
-
   const heart = currentHeartRate();
-  const hrAverage = view.hr === 'avg';
-  show('v-hr', hrAverage ? formatAverage(stats.hr) : heart ? String(heart.bpm) : '–');
-  show('hr-source', hrAverage ? '' : heart?.source ?? '');
+  const hrNow = view.hr === 'now';
+  showStat('v-hr', view.hr, heart ? String(heart.bpm) : '–', stats.hr);
+  show('hr-source', hrNow ? heart?.source ?? '' : '');
   const hrTile = $('hr-tile');
-  if (!hrAverage && heart && control.zone) {
+  if (hrNow && heart && control.zone) {
     hrTile.dataset.zone = heart.bpm < control.zone.low ? 'below' : heart.bpm > control.zone.high ? 'above' : 'in';
   } else {
     delete hrTile.dataset.zone;
@@ -205,19 +189,59 @@ function render() {
 }
 
 // ======================================================================================
-// Stopwatch, averages and display toggles
+// Timer (stopwatch / countdown), averages, maxima and tile views
 // ======================================================================================
 //
 // The bike's own elapsed time keeps running; the app shows it relative to an offset.
 // Pause freezes the shown time, resume moves the offset by the paused duration, reset
-// sets the offset to the bike's current time. The averages belong to the same period:
-// they are sampled once per second while the stopwatch runs, and reset with it.
-// Speed and cadence are averaged while pedalling only (like a bike computer's moving
-// average), the heart rate whenever the bike is live.
+// sets the offset to the bike's current time. The countdown runs on the same stopwatch
+// (same pause / reset), counting down from the chosen duration; after zero it counts
+// the overtime up in green ("+0:12"), and the phone vibrates once where supported.
+// Averages and maxima belong to the same period: sampled once per second while the
+// stopwatch runs, reset with it. Speed, cadence and power count while pedalling only
+// (like a bike computer's moving average), the heart rate whenever the bike is live.
 
 const stopwatch = { offset: 0, paused: false, frozen: 0 };
-const newStats = () => ({ speed: { sum: 0, n: 0 }, cadence: { sum: 0, n: 0 }, hr: { sum: 0, n: 0 } });
+const newStat = () => ({ sum: 0, n: 0, max: null });
+const newStats = () => ({ speed: newStat(), cadence: newStat(), power: newStat(), hr: newStat() });
 let stats = newStats();
+
+/**
+ * Running countdown in minutes; 0 = plain timer counting up. Not remembered: the app
+ * always starts with the timer. The last chosen length is remembered (view.countdownMinutes).
+ */
+let countdownMinutes = 0;
+/** Stopwatch time when the countdown was started; it runs from there. */
+let countdownStart = 0;
+let countdownAlerted = false;
+
+function renderTimer() {
+  const elapsed = stopwatchSeconds();
+  const minutes = countdownMinutes;
+  const tile = $('time-tile');
+  let text = has(elapsed) ? formatDuration(elapsed) : '–';
+  let done = false;
+  if (minutes > 0) {
+    const left = minutes * 60 - Math.max(0, (elapsed ?? countdownStart) - countdownStart);
+    done = left <= 0;
+    // Round up while counting down, so "0:00" appears exactly when the time is over.
+    text = done ? `+${formatDuration(-left)}` : formatDuration(Math.ceil(left));
+    if (done && !countdownAlerted) {
+      countdownAlerted = true;
+      log.add({ device: 'app', text: `Countdown ${minutes} min abgelaufen` });
+      navigator.vibrate?.([300, 150, 300]);
+    }
+  }
+  show('v-time', text);
+  $('v-time').toggleAttribute('data-long', text.split(':').length > 2);
+  show('time-label', minutes > 0 ? `Countdown ${minutes} min` : 'Timer');
+  tile.toggleAttribute('data-countdown', minutes > 0);
+  tile.toggleAttribute('data-done', done);
+  tile.toggleAttribute('data-paused', stopwatch.paused);
+  const pauseButton = $('time-pause');
+  pauseButton.title = stopwatch.paused ? 'Zeit weiterlaufen lassen' : 'Zeit anhalten';
+  pauseButton.setAttribute('aria-label', pauseButton.title);
+}
 
 function stopwatchSeconds() {
   if (stopwatch.paused) return stopwatch.frozen;
@@ -231,7 +255,88 @@ function resetStopwatch() {
   stopwatch.offset = values.elapsedTime ?? 0;
   stopwatch.frozen = 0;
   stats = newStats();
+  countdownStart = 0;
+  countdownAlerted = false;
 }
+
+// ----- Countdown settings (hourglass → panel with − / +) -----
+
+const CD_MIN = 1;
+const CD_MAX = 180;
+const panel = $('countdown-panel');
+let panelMinutes = 20;
+
+function renderPanel() {
+  show('cd-value', `${panelMinutes} min`);
+  $('cd-minus').disabled = panelMinutes <= CD_MIN;
+  $('cd-plus').disabled = panelMinutes >= CD_MAX;
+  $('cd-stop').hidden = countdownMinutes === 0;
+  show('cd-start', countdownMinutes > 0 ? 'Countdown neu starten' : 'Countdown starten');
+}
+
+function openPanel() {
+  panelMinutes = countdownMinutes || Number(view.countdownMinutes) || 20;
+  renderPanel();
+  panel.hidden = false;
+  $('cd-start').focus();
+}
+
+function closePanel() {
+  panel.hidden = true;
+  $('countdown-open').focus();
+}
+
+function setCountdown(minutes) {
+  countdownMinutes = minutes;
+  // A countdown starts at its full length; time, averages and maxima are kept.
+  countdownStart = stopwatchSeconds() ?? 0;
+  countdownAlerted = false;
+  log.add({ device: 'app', text: minutes > 0 ? `Countdown ${minutes} min gestartet` : 'Countdown beendet, Timer aufwärts' });
+  if (minutes > 0) setView('countdownMinutes', minutes);
+  scheduleRender();
+}
+
+/** − / +: a tap changes one minute; holding repeats, after a short delay quickly. */
+function wireMinuteButton(button, direction) {
+  let delay = null;
+  let repeat = null;
+  const step = () => {
+    const next = Math.min(CD_MAX, Math.max(CD_MIN, panelMinutes + direction));
+    if (next === panelMinutes) { stop(); return; }
+    panelMinutes = next;
+    renderPanel();
+  };
+  const stop = () => {
+    clearTimeout(delay);
+    clearInterval(repeat);
+    delay = repeat = null;
+  };
+  button.addEventListener('pointerdown', (e) => {
+    if (button.disabled || e.button !== 0) return;
+    e.preventDefault();
+    button.setPointerCapture?.(e.pointerId);
+    stop();
+    step();
+    delay = setTimeout(() => { repeat = setInterval(step, REPEAT_MS); }, REPEAT_DELAY_MS);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, stop);
+  button.addEventListener('click', (e) => { if (e.detail === 0) step(); });
+  button.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+wireMinuteButton($('cd-minus'), -1);
+wireMinuteButton($('cd-plus'), +1);
+
+$('countdown-open').addEventListener('click', openPanel);
+$('cd-start').addEventListener('click', () => { setCountdown(panelMinutes); closePanel(); });
+$('cd-stop').addEventListener('click', () => { setCountdown(0); closePanel(); });
+$('cd-close').addEventListener('click', closePanel);
+// Tap on the dimmed background or Escape closes without changes.
+panel.addEventListener('click', (e) => { if (e.target === panel) closePanel(); });
+panel.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closePanel();
+  e.stopPropagation(); // keep + / − / arrows away from the resistance shortcuts
+});
 
 $('time-pause').addEventListener('click', () => {
   if (stopwatch.paused) {
@@ -254,6 +359,7 @@ $('time-reset').addEventListener('click', () => {
 function addSample(stat, value) {
   stat.sum += value;
   stat.n += 1;
+  if (stat.max === null || value > stat.max) stat.max = value;
 }
 
 /** Called once per second from controlTick. */
@@ -263,16 +369,26 @@ function sampleStats(heart) {
   if (values.instantaneousCadence > 0) {
     addSample(stats.cadence, values.instantaneousCadence);
     if (has(values.instantaneousSpeed)) addSample(stats.speed, values.instantaneousSpeed);
+    if (has(values.instantaneousPower)) addSample(stats.power, values.instantaneousPower);
   }
 }
 
-function formatAverage(stat, decimals = 0) {
-  return stat.n > 0 ? formatNumber(stat.sum / stat.n, decimals) : '–';
+/** Small mark in front of the value (CSS ::before); none for the current value. */
+const MODE_MARK = { avg: 'Ø', max: 'MAX' };
+
+function showStat(id, mode, currentText, stat, decimals = 0) {
+  const node = $(id);
+  let text = currentText;
+  if (mode === 'avg') text = stat.n > 0 ? formatNumber(stat.sum / stat.n, decimals) : '–';
+  if (mode === 'max') text = stat.max !== null ? formatNumber(stat.max, decimals) : '–';
+  node.textContent = text;
+  if (MODE_MARK[mode]) node.dataset.mark = MODE_MARK[mode];
+  else delete node.dataset.mark;
 }
 
-/** Which variant each toggle tile shows; remembered on this device. */
+/** What each tile shows (and the countdown length); remembered on this device. */
 const VIEW_KEY = 'bike-view-v1';
-const view = { cadence: 'now', hr: 'now', speed: 'now', energy: 'kcal' };
+const view = { cadence: 'now', hr: 'now', speed: 'now', power: 'now', energy: 'kcal', countdownMinutes: 20 };
 try {
   Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY)) ?? {});
 } catch {
@@ -285,12 +401,27 @@ function setView(tile, mode) {
   scheduleRender();
 }
 
-// Energy: one button switches between kcal and kJ.
-$('energy-switch').addEventListener('click', () => setView('energy', view.energy === 'kj' ? 'kcal' : 'kj'));
-// Cadence, heart rate, speed: one button switches between current value and average.
-for (const button of document.querySelectorAll('.tool[data-toggle]')) {
-  const tile = button.dataset.toggle;
-  button.addEventListener('click', () => setView(tile, view[tile] === 'avg' ? 'now' : 'avg'));
+/** Tapping a tile shows its next view. */
+const CYCLES = {
+  cadence: ['now', 'avg', 'max'],
+  hr: ['now', 'avg', 'max'],
+  speed: ['now', 'avg', 'max'],
+  power: ['now', 'avg', 'max'],
+  energy: ['kcal', 'kj'],
+};
+
+for (const tile of document.querySelectorAll('.metric[data-cycle]')) {
+  const key = tile.dataset.cycle;
+  const next = () => {
+    const modes = CYCLES[key];
+    setView(key, modes[(modes.indexOf(view[key]) + 1) % modes.length]);
+  };
+  tile.addEventListener('click', next);
+  tile.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    next();
+  });
 }
 
 // ======================================================================================
@@ -441,30 +572,34 @@ async function sendResistance(level) {
 }
 
 /**
- * − / +: a tap changes one level; holding the button repeats once per second.
- * Pointer events instead of click, so the first step happens on touch-down and the
- * repetition stops when the finger lifts or slides off.
+ * − / +: a tap changes one level; holding the button repeats quickly after a short
+ * delay (same rhythm as the countdown's − / +). Commands are sent latest-wins, so
+ * fast repetition does not pile up commands. Pointer events instead of click, so the
+ * first step happens on touch-down and the repetition stops when the finger lifts
+ * or slides off.
  */
-const REPEAT_MS = 1000;
-
 function wireStepButton(button, direction) {
+  let delay = null;
   let timer = null;
   const stop = () => {
+    clearTimeout(delay);
     clearInterval(timer);
-    timer = null;
+    delay = timer = null;
     button.removeAttribute('data-repeating');
   };
   button.addEventListener('pointerdown', (e) => {
     if (button.disabled || e.button !== 0) return;
     e.preventDefault();
     button.setPointerCapture?.(e.pointerId);
-    stepResistance(direction);
     stop();
-    timer = setInterval(() => {
-      if (button.disabled) { stop(); return; }
-      button.setAttribute('data-repeating', '');
-      stepResistance(direction);
-    }, REPEAT_MS);
+    stepResistance(direction);
+    delay = setTimeout(() => {
+      timer = setInterval(() => {
+        if (button.disabled) { stop(); return; }
+        button.setAttribute('data-repeating', '');
+        stepResistance(direction);
+      }, REPEAT_MS);
+    }, REPEAT_DELAY_MS);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, stop);
   // Keyboard (Enter / Space) produces a click without a pointer (detail 0).
@@ -650,6 +785,8 @@ async function endSession(note) {
     for (const key of Object.keys(values)) delete values[key];
     stopwatch.paused = false;
     resetStopwatch();
+    countdownMinutes = 0;
+    panel.hidden = true;
     target = null;
     hrValue = null;
     lastPacketAt = 0;

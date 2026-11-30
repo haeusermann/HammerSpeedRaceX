@@ -8,21 +8,22 @@ PWA ohne Framework und ohne Build-Schritt. Sie verbindet sich per Web Bluetooth 
 
 Beim Start erscheint ein Infobildschirm («Quick-Start» am Bike wählen, Bike und Pulsuhr verbinden). Die Schaltfläche «zu den Verbindungen» schaltet in den Vollbildmodus und zeigt die Fahrseite. Auf dem Startbildschirm installiert, startet die App über das Manifest (`"display": "fullscreen"`) direkt ohne Browserleisten.
 
-Aufbau von oben nach unten: Verbindungsknöpfe, Widerstand (− / +, Schieberegler), Pulsregelung (Bereich links, Status rechts) und acht Wertekacheln in zwei Spalten (Trittfrequenz, Herzfrequenz / Timer, Distanz / Geschwindigkeit, Leistung / Kalorien, Uhrzeit). Die Kacheln zeigen oben links die Bezeichnung und oben rechts die Einheit, darunter den Wert. Er passt sich der Kachelgrösse an.
+Aufbau von oben nach unten: Verbindungsknöpfe, Widerstand (− / +, Schieberegler), Pulsregelung (Bereich links, Status rechts) und acht Wertekacheln in zwei Spalten (Trittfrequenz, Herzfrequenz / Timer, Distanz / Speed, Leistung / Kalorien, Uhrzeit). Die Kacheln zeigen oben links die Bezeichnung und oben rechts die Einheit, darunter den Wert. Er passt sich der Kachelgrösse an.
 
-Schaltflächen in den Kacheln (die gewählte Anzeige bleibt auf dem Gerät gespeichert):
+Bedienung der Kacheln (die gewählte Anzeige bleibt auf dem Gerät gespeichert):
 
-| Kachel | Schaltflächen | Funktion |
+| Kachel | Bedienung | Anzeige |
 |---|---|---|
-| Trittfrequenz, Herzfrequenz, Geschwindigkeit | Ø (eine Schaltfläche) | wechselt zwischen aktuellem Wert und Durchschnitt; im Durchschnittsmodus ist die Schaltfläche blau gefüllt |
-| Timer | Pause / Play, ↺ (untereinander) | Zeit anhalten und weiterlaufen lassen, Zeit zurücksetzen |
-| Kalorien | kJ bzw. kcal (eine Schaltfläche) | schaltet zwischen kcal und kJ (× 4.184) um. Die Schaltfläche zeigt die Einheit, auf die umgeschaltet wird; oben rechts steht die aktive Einheit. |
+| Trittfrequenz, Herzfrequenz, Speed, Leistung | Kachel antippen | aktueller Wert → Durchschnitt (kleines «Ø» vor dem Wert) → Maximum (kleines «MAX» vor dem Wert) → aktueller Wert |
+| Kalorien | Kachel antippen | kcal ↔ kJ (× 4.184); oben rechts steht die aktive Einheit |
+| Timer | Pause / Play und ↺ links, Sanduhr oben rechts | Zeit anhalten / weiterlaufen lassen, zurücksetzen; die Sanduhr öffnet die Countdown-Einstellung |
 
-- Die **Durchschnitte** gelten für den Zeitraum der Zeitanzeige. Sie werden einmal pro Sekunde erfasst, ruhen während der Pause und starten mit ↺ neu. Trittfrequenz und Geschwindigkeit zählen nur beim Treten, der Puls immer, solange das Bike Daten sendet.
+- **Countdown:** Beim Start zeigt die Kachel immer den Timer (aufwärts). Die Sanduhr öffnet unten eine Einstellung: − / + ändern die Dauer minutengenau (1–180 min, gedrückt halten zählt schnell), «Countdown starten» startet ihn mit voller Dauer, «Countdown beenden» schaltet zurück auf den Timer. Die zuletzt gewählte Dauer wird gespeichert. Der Countdown nutzt dieselbe Pause und denselben Reset wie der Timer (↺ setzt ihn auf die volle Dauer). Bei 0:00 vibriert das Handy einmal (wo unterstützt, also nicht auf dem iPhone), danach zählt die Überzeit grün aufwärts («+0:12»). Zeit und Durchschnitte bleiben beim Starten erhalten.
+- Die **Durchschnitte und Maxima** gelten für den Zeitraum des Timers. Sie werden einmal pro Sekunde erfasst, ruhen während der Pause und starten mit ↺ neu. Trittfrequenz, Speed und Leistung zählen nur beim Treten, der Puls immer, solange das Bike Daten sendet.
 - Die **Zeit** ist die Zeit des Bikes abzüglich Pausen und Reset. Distanz und Kalorien kommen unverändert vom Bike und werden mit ↺ nicht zurückgesetzt.
 - Die **Uhrzeit** ist die Systemzeit des Mobilgeräts.
 
-- **− / +:** Tippen ändert eine Stufe. Gedrückt halten wiederholt jede Sekunde.
+- **− / +:** Tippen ändert eine Stufe. Gedrückt halten wiederholt nach 0.45 s etwa 8 Stufen pro Sekunde (gleicher Rhythmus wie − / + beim Countdown). Gesendet wird jeweils nur die neueste Stufe.
 - **Schieberegler:** Während des Ziehens zeigt der Titel «→ X». Gesendet wird beim Loslassen.
 - **Grüner Haken** oben rechts in der Widerstandskachel: Das Bike folgt der App. Das gilt, sobald es eine gesendete Stufe gemeldet hat oder sobald die Steuerung erteilt ist und der Trainingsstatus nicht «Leerlauf» ist. Meldet das Bike «Leerlauf», steht dort «am Bike Quick-Start drücken». Bleibt eine gesendete Stufe 5 s lang aus, steht dort «Bike folgt nicht». Mit − / + (oder den Pfeiltasten) wird der Widerstand um eine Stufe verstellt.
 
