@@ -174,18 +174,19 @@ function render() {
   const kj = view.energy === 'kj';
   show('v-energy', has(values.totalEnergy) ? formatNumber(kj ? values.totalEnergy * KJ_PER_KCAL : values.totalEnergy) : '–');
   show('energy-unit', kj ? 'kJ' : 'kcal');
+  // The switch shows the unit it switches to; the active unit is next to the label.
+  const energySwitch = $('energy-switch');
+  energySwitch.textContent = kj ? 'kcal' : 'kJ';
+  energySwitch.title = kj ? 'auf kcal umschalten' : 'auf kJ umschalten';
+  energySwitch.setAttribute('aria-label', energySwitch.title);
   show('v-clock', clockFormat.format(new Date()));
 
-  for (const button of document.querySelectorAll('.tool[data-view]')) {
-    button.setAttribute('aria-pressed', String(view[button.dataset.tile] === button.dataset.view));
-  }
   for (const button of document.querySelectorAll('.tool[data-toggle]')) {
     const average = view[button.dataset.toggle] === 'avg';
     button.setAttribute('aria-pressed', String(average));
     button.title = average ? 'Aktuellen Wert anzeigen' : 'Durchschnitt anzeigen';
     button.setAttribute('aria-label', button.title);
   }
-  for (const tile of ['cadence', 'hr', 'speed']) $(`v-${tile}`).toggleAttribute('data-avg', view[tile] === 'avg');
 
   const heart = currentHeartRate();
   const hrAverage = view.hr === 'avg';
@@ -284,10 +285,8 @@ function setView(tile, mode) {
   scheduleRender();
 }
 
-// Energy: one button per unit.
-for (const button of document.querySelectorAll('.tool[data-view]')) {
-  button.addEventListener('click', () => setView(button.dataset.tile, button.dataset.view));
-}
+// Energy: one button switches between kcal and kJ.
+$('energy-switch').addEventListener('click', () => setView('energy', view.energy === 'kj' ? 'kcal' : 'kj'));
 // Cadence, heart rate, speed: one button switches between current value and average.
 for (const button of document.querySelectorAll('.tool[data-toggle]')) {
   const tile = button.dataset.toggle;
@@ -555,6 +554,11 @@ function controlTick() {
 
 function renderControl() {
   zoneSelect.disabled = bike.state !== STATE.CONNECTED && !control.active;
+  // While a zone is chosen, the closed drop-down shows the zone; opened, the first
+  // entry reads STOP and ends the control (the change handler sets the zone to null).
+  const first = zoneSelect.options[0];
+  const firstText = control.active ? 'STOP' : 'START';
+  if (first.textContent !== firstText) first.textContent = firstText;
   const tile = $('control-tile');
   tile.dataset.state = controlResult.state;
   show('control-status', controlResult.status);

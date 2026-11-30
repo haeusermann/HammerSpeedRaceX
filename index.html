@@ -67,8 +67,8 @@
 
     <!-- Values -->
     <!-- Values: 2 columns, read row by row. Tiles with buttons have a .tools group left of the value.
-         Average tiles: one button (data-toggle); in average mode the value gets data-avg (Ø in front, via CSS).
-         Energy: two unit buttons (data-view); the active one gets aria-pressed="true". -->
+         Average tiles: one button (data-toggle), filled blue (aria-pressed) in average mode.
+         Energy: one button showing the other unit (pure switch, no pressed state). -->
     <div class="values">
       <section class="tile metric with-tools" id="cadence-tile">
         <div class="head"><h2>Trittfrequenz</h2><span class="unit">U/min</span></div>
@@ -85,7 +85,7 @@
         <output id="v-hr" class="value">–</output>
       </section>
       <section class="tile metric with-tools" id="time-tile">
-        <div class="head"><h2>Verstrichene Zeit</h2></div>
+        <div class="head"><h2>Timer</h2></div>
         <div class="tools stack">
           <!-- Pause and play as drawn icons of the same size; CSS shows the matching one. -->
           <button id="time-pause" class="tool" aria-label="Zeit anhalten" title="Zeit anhalten">
@@ -113,9 +113,8 @@
       </section>
       <section class="tile metric with-tools" id="energy-tile">
         <div class="head"><h2>Kalorien</h2><span id="energy-unit" class="unit">kcal</span></div>
-        <div class="tools stack" role="group" aria-label="Einheit Energie">
-          <button class="tool text" data-tile="energy" data-view="kcal" aria-label="Kilokalorien" title="Kilokalorien">Cal</button>
-          <button class="tool text" data-tile="energy" data-view="kj" aria-label="Kilojoule" title="Kilojoule">kJ</button>
+        <div class="tools">
+          <button id="energy-switch" class="tool text" aria-label="auf kJ umschalten" title="auf kJ umschalten">kJ</button>
         </div>
         <output id="v-energy" class="value">–</output>
       </section>

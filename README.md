@@ -8,15 +8,15 @@ PWA ohne Framework und ohne Build-Schritt. Sie verbindet sich per Web Bluetooth 
 
 Beim Start erscheint ein Infobildschirm («Quick-Start» am Bike wählen, Bike und Pulsuhr verbinden). Die Schaltfläche «zu den Verbindungen» schaltet in den Vollbildmodus und zeigt die Fahrseite. Auf dem Startbildschirm installiert, startet die App über das Manifest (`"display": "fullscreen"`) direkt ohne Browserleisten.
 
-Aufbau von oben nach unten: Verbindungsknöpfe, Widerstand (− / +, Schieberegler), Pulsregelung (Bereich links, Status rechts) und acht Wertekacheln in zwei Spalten (Trittfrequenz, Herzfrequenz / Verstrichene Zeit, Distanz / Geschwindigkeit, Leistung / Kalorien, Uhrzeit). Die Kacheln zeigen oben links die Bezeichnung und oben rechts die Einheit, darunter den Wert. Er passt sich der Kachelgrösse an.
+Aufbau von oben nach unten: Verbindungsknöpfe, Widerstand (− / +, Schieberegler), Pulsregelung (Bereich links, Status rechts) und acht Wertekacheln in zwei Spalten (Trittfrequenz, Herzfrequenz / Timer, Distanz / Geschwindigkeit, Leistung / Kalorien, Uhrzeit). Die Kacheln zeigen oben links die Bezeichnung und oben rechts die Einheit, darunter den Wert. Er passt sich der Kachelgrösse an.
 
 Schaltflächen in den Kacheln (die gewählte Anzeige bleibt auf dem Gerät gespeichert):
 
 | Kachel | Schaltflächen | Funktion |
 |---|---|---|
-| Trittfrequenz, Herzfrequenz, Geschwindigkeit | Ø (eine Schaltfläche) | wechselt zwischen aktuellem Wert und Durchschnitt; im Durchschnittsmodus steht ein kleines Ø vor dem Wert |
-| Verstrichene Zeit | Pause / Play, ↺ (untereinander) | Zeit anhalten und weiterlaufen lassen, Zeit zurücksetzen |
-| Kalorien | Cal / kJ (untereinander) | Anzeige in kcal oder in kJ (× 4.184) |
+| Trittfrequenz, Herzfrequenz, Geschwindigkeit | Ø (eine Schaltfläche) | wechselt zwischen aktuellem Wert und Durchschnitt; im Durchschnittsmodus ist die Schaltfläche blau gefüllt |
+| Timer | Pause / Play, ↺ (untereinander) | Zeit anhalten und weiterlaufen lassen, Zeit zurücksetzen |
+| Kalorien | kJ bzw. kcal (eine Schaltfläche) | schaltet zwischen kcal und kJ (× 4.184) um. Die Schaltfläche zeigt die Einheit, auf die umgeschaltet wird; oben rechts steht die aktive Einheit. |
 
 - Die **Durchschnitte** gelten für den Zeitraum der Zeitanzeige. Sie werden einmal pro Sekunde erfasst, ruhen während der Pause und starten mit ↺ neu. Trittfrequenz und Geschwindigkeit zählen nur beim Treten, der Puls immer, solange das Bike Daten sendet.
 - Die **Zeit** ist die Zeit des Bikes abzüglich Pausen und Reset. Distanz und Kalorien kommen unverändert vom Bike und werden mit ↺ nicht zurückgesetzt.
@@ -47,7 +47,7 @@ Beenden heisst: Pulsregelung aus, Widerstand auf die tiefste Stufe, beide Gerät
 
 ## Pulsregelung
 
-Im Auswahlfeld «Pulsregelung» wird ein Bereich gewählt: 100–110, 110–120, 120–130, 130–140, 140–150, 150–160 oder 160–170. Läuft die Regelung, zeigt das Feld den gewählten Bereich. Der erste Eintrag «START» schaltet sie wieder aus. Die App passt den Widerstand dann so an, dass der Puls in diesem Bereich bleibt. Die Logik steckt in `js/hr-control.js`.
+Im Auswahlfeld «Pulsregelung» wird ein Bereich gewählt: 100–110, 110–120, 120–130, 130–140, 140–150, 150–160 oder 160–170. Läuft die Regelung, zeigt das Feld den gewählten Bereich. Der erste Eintrag heisst «START». Läuft die Regelung, heisst er beim Öffnen der Auswahl «STOP» und schaltet sie aus. Die App passt den Widerstand dann so an, dass der Puls in diesem Bereich bleibt. Die Logik steckt in `js/hr-control.js`.
 
 | Regel | Wert |
 |---|---|
